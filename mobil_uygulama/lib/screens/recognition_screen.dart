@@ -1,10 +1,13 @@
+import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
 import '../core/app_theme.dart';
 import '../models/letter_info.dart';
 import '../providers/app_state.dart';
 import '../widgets/camera_permission_dialog.dart';
 
-/// Canlı Pratik (Kamera) Ekranı (1. Seçenek): Genişletilmiş kadraj ve (?) ipucu penceresi
+/// Canlı Pratik (Kamera) Ekranı: Gerçek kamera önizlemesi, izin akışı ve (?) referans penceresi
 class RecognitionScreen extends StatefulWidget {
   const RecognitionScreen({super.key});
 
@@ -12,21 +15,167 @@ class RecognitionScreen extends StatefulWidget {
   State<RecognitionScreen> createState() => _RecognitionScreenState();
 }
 
-class _RecognitionScreenState extends State<RecognitionScreen> {
+class _RecognitionScreenState extends State<RecognitionScreen>
+    with WidgetsBindingObserver {
+  CameraController? _controller;
+  List<CameraDescription> _cameras = [];
+  bool _isInitializing = false;
+  bool _permissionPermanentlyDenied = false;
+  String? _cameraError;
+  bool _lastFrontPref = AppState.instance.useFrontCamera;
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _ensurePermission();
-    });
+    WidgetsBinding.instance.addObserver(this);
+    AppState.instance.addListener(_onAppStateChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _initCameraFlow());
   }
 
-  Future<void> _ensurePermission() async {
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    AppState.instance.removeListener(_onAppStateChanged);
+    _disposeController();
+    super.dispose();
+  }
+
+  void _onAppStateChanged() {
+    final frontPref = AppState.instance.useFrontCamera;
+    if (frontPref != _lastFrontPref) {
+      _lastFrontPref = frontPref;
+      if (AppState.instance.hasCameraPermission) {
+        _startCamera();
+      }
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized) return;
+
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused) {
+      _disposeController();
+    } else if (state == AppLifecycleState.resumed &&
+        AppState.instance.hasCameraPermission) {
+      _startCamera();
+    }
+  }
+
+  Future<void> _disposeController() async {
+    final controller = _controller;
+    _controller = null;
+    if (controller != null) {
+      await controller.dispose();
+    }
+  }
+
+  Future<void> _initCameraFlow() async {
+    if (!mounted) return;
     final state = AppState.instance;
-    if (state.hasCameraPermission || !mounted) return;
-    final granted = await CameraPermissionDialog.show(context, state.palette);
-    if (granted == true) {
+
+    // Web platformunda permission_handler yerine doğrudan kamera başlatılır
+    if (kIsWeb) {
       state.grantCameraPermission();
+      await _startCamera();
+      return;
+    }
+
+    var status = await Permission.camera.status;
+    if (!status.isGranted) {
+      if (!mounted) return;
+      final allow = await CameraPermissionDialog.show(context, state.palette);
+      if (allow != true) {
+        if (mounted) {
+          setState(() {
+            _cameraError = 'Canlı pratik için kamera izni gerekiyor.';
+          });
+        }
+        return;
+      }
+      status = await Permission.camera.request();
+    }
+
+    if (status.isGranted) {
+      state.grantCameraPermission();
+      if (mounted) {
+        setState(() {
+          _permissionPermanentlyDenied = false;
+          _cameraError = null;
+        });
+      }
+      await _startCamera();
+    } else {
+      if (mounted) {
+        setState(() {
+          _permissionPermanentlyDenied = status.isPermanentlyDenied;
+          _cameraError = status.isPermanentlyDenied
+              ? 'Kamera izni kalıcı olarak reddedildi. Ayarlardan açabilirsiniz.'
+              : 'Kamera izni verilmedi.';
+        });
+      }
+    }
+  }
+
+  Future<void> _startCamera() async {
+    if (_isInitializing) return;
+    if (mounted) {
+      setState(() {
+        _isInitializing = true;
+        _cameraError = null;
+      });
+    }
+
+    try {
+      if (_cameras.isEmpty) {
+        _cameras = await availableCameras();
+      }
+      if (_cameras.isEmpty) {
+        if (mounted) {
+          setState(() {
+            _isInitializing = false;
+            _cameraError = 'Cihazda kullanılabilir kamera bulunamadı.';
+          });
+        }
+        return;
+      }
+
+      final wantFront = AppState.instance.useFrontCamera;
+      final preferredDirection =
+          wantFront ? CameraLensDirection.front : CameraLensDirection.back;
+
+      final selected = _cameras.firstWhere(
+        (c) => c.lensDirection == preferredDirection,
+        orElse: () => _cameras.first,
+      );
+
+      await _disposeController();
+
+      final controller = CameraController(
+        selected,
+        ResolutionPreset.medium,
+        enableAudio: false,
+      );
+
+      await controller.initialize();
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+
+      setState(() {
+        _controller = controller;
+        _isInitializing = false;
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isInitializing = false;
+          _cameraError = 'Kamera başlatılamadı.';
+        });
+      }
     }
   }
 
@@ -38,7 +187,11 @@ class _RecognitionScreenState extends State<RecognitionScreen> {
     state.setActiveLetter(list[nextIdx < 0 ? list.length - 1 : nextIdx]);
   }
 
-  void _showReferenceModal(BuildContext context, AppPalette p, LetterInfo info) {
+  void _showReferenceModal(
+    BuildContext context,
+    AppPalette p,
+    LetterInfo info,
+  ) {
     showDialog<void>(
       context: context,
       builder: (ctx) => Dialog(
@@ -144,160 +297,230 @@ class _RecognitionScreenState extends State<RecognitionScreen> {
     final p = state.palette;
     final target = state.activeLetter;
     final info = state.getGuide(target);
+    final controller = _controller;
+    final isPreviewReady =
+        controller != null && controller.value.isInitialized;
 
     return Container(
       color: p.cameraBg,
-      child: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            // Üst Bar
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                    child: RichText(
-                      text: TextSpan(
-                        children: [
-                          TextSpan(
-                            text: 'Hedef: ',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.white.withValues(alpha: 0.78),
-                            ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          // Arka Planda Gerçek Kamera Önizlemesi
+          if (isPreviewReady)
+            FittedBox(
+              fit: BoxFit.cover,
+              child: SizedBox(
+                width: controller.value.previewSize?.height ?? 720,
+                height: controller.value.previewSize?.width ?? 1280,
+                child: CameraPreview(controller),
+              ),
+            ),
+
+          // Okunabilirlik için hafif koyu katman
+          Container(color: Colors.black.withValues(alpha: 0.25)),
+
+          SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                // Üst Bar
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.35),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: RichText(
+                          text: TextSpan(
+                            children: [
+                              TextSpan(
+                                text: 'Hedef: ',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.white.withValues(alpha: 0.8),
+                                ),
+                              ),
+                              TextSpan(
+                                text: target,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ],
                           ),
-                          TextSpan(
-                            text: target,
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          _circleAction(
+                            icon: Icons.help_outline,
+                            onTap: () => _showReferenceModal(context, p, info),
+                          ),
+                          const SizedBox(width: 8),
+                          _circleAction(
+                            icon: Icons.cameraswitch_outlined,
+                            onTap: () => state.setUseFrontCamera(
+                              !state.useFrontCamera,
                             ),
                           ),
                         ],
                       ),
-                    ),
-                  ),
-                  Row(
-                    children: [
-                      _circleAction(
-                        icon: Icons.help_outline,
-                        onTap: () => _showReferenceModal(context, p, info),
-                      ),
-                      const SizedBox(width: 8),
-                      _circleAction(
-                        icon: Icons.cameraswitch_outlined,
-                        onTap: () => state.setUseFrontCamera(
-                          !state.useFrontCamera,
-                        ),
-                      ),
                     ],
                   ),
-                ],
-              ),
-            ),
+                ),
 
-            // Genişletilmiş El Kadrajı Alanı
-            Expanded(
-              child: Center(
-                child: Container(
-                  width: 250,
-                  height: 295,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(28),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.36),
-                      width: 2,
-                    ),
-                  ),
-                  alignment: Alignment.center,
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Text(
-                    state.hasCameraPermission
-                        ? 'Elinizi bu alanın içinde tutun'
-                        : 'Kamera önizlemesi için izin bekleniyor',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.white.withValues(alpha: 0.65),
+                // Genişletilmiş El Kadrajı Alanı
+                Expanded(
+                  child: Center(
+                    child: Container(
+                      width: 250,
+                      height: 295,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(28),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.45),
+                          width: 2,
+                        ),
+                      ),
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: _buildFrameOverlay(isPreviewReady, p),
                     ),
                   ),
                 ),
-              ),
-            ),
 
-            // Alt Algılama Özet Kartı
-            Container(
-              margin: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                // Alt Algılama Özet Kartı
+                Container(
+                  margin: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.42),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        'ALGILANAN',
-                        style: TextStyle(
-                          fontSize: 10,
-                          letterSpacing: 0.6,
-                          color: Colors.white.withValues(alpha: 0.62),
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            target,
-                            style: const TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF6EE7B7),
+                            'ALGILANAN',
+                            style: TextStyle(
+                              fontSize: 10,
+                              letterSpacing: 0.6,
+                              color: Colors.white.withValues(alpha: 0.68),
                             ),
                           ),
+                          const SizedBox(height: 2),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.baseline,
+                            textBaseline: TextBaseline.alphabetic,
+                            children: [
+                              Text(
+                                target,
+                                style: const TextStyle(
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF6EE7B7),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                isPreviewReady
+                                    ? 'Model bekleniyor'
+                                    : 'Kamera hazır değil',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  color: Color(0xFF6EE7B7),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                      Row(
+                        children: [
+                          _stepButton(
+                            Icons.chevron_left,
+                            () => _stepLetter(-1),
+                          ),
                           const SizedBox(width: 8),
-                          const Text(
-                            'Model bekleniyor',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                              color: Color(0xFF6EE7B7),
-                            ),
+                          _stepButton(
+                            Icons.chevron_right,
+                            () => _stepLetter(1),
                           ),
                         ],
                       ),
                     ],
                   ),
-                  Row(
-                    children: [
-                      _stepButton(Icons.chevron_left, () => _stepLetter(-1)),
-                      const SizedBox(width: 8),
-                      _stepButton(Icons.chevron_right, () => _stepLetter(1)),
-                    ],
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
+  }
+
+  Widget _buildFrameOverlay(bool isPreviewReady, AppPalette p) {
+    if (_isInitializing) {
+      return const CircularProgressIndicator(color: Colors.white, strokeWidth: 2);
+    }
+    if (_cameraError != null) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            _cameraError!,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 12,
+              color: Colors.white.withValues(alpha: 0.82),
+            ),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton(
+            onPressed: _permissionPermanentlyDenied
+                ? openAppSettings
+                : _initCameraFlow,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.white,
+              side: BorderSide(color: Colors.white.withValues(alpha: 0.45)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: Text(
+              _permissionPermanentlyDenied ? 'Ayarları Aç' : 'Tekrar Dene',
+              style: const TextStyle(fontSize: 12),
+            ),
+          ),
+        ],
+      );
+    }
+    if (isPreviewReady) {
+      return Text(
+        'Elinizi bu alanın içinde tutun',
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          fontSize: 12,
+          color: Colors.white.withValues(alpha: 0.72),
+        ),
+      );
+    }
+    return const SizedBox.shrink();
   }
 
   Widget _circleAction({
@@ -311,7 +534,7 @@ class _RecognitionScreenState extends State<RecognitionScreen> {
         width: 36,
         height: 36,
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.14),
+          color: Colors.black.withValues(alpha: 0.35),
           shape: BoxShape.circle,
         ),
         child: Icon(icon, size: 18, color: Colors.white),
@@ -327,7 +550,7 @@ class _RecognitionScreenState extends State<RecognitionScreen> {
         width: 36,
         height: 36,
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.14),
+          color: Colors.white.withValues(alpha: 0.16),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Icon(icon, size: 20, color: Colors.white),

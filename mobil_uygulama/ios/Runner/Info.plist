@@ -45,5 +45,7 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>El işaretlerinizi gerçek zamanlı tanıyabilmek için kamera erişimi gereklidir. Görüntüler yalnızca cihazınızda işlenir.</string>
 </dict>
 </plist>
