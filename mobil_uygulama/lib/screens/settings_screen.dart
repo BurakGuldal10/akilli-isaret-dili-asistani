@@ -1,200 +1,338 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../core/app_theme.dart';
 import '../providers/app_state.dart';
-import '../widgets/stat_card.dart';
+import '../widgets/delete_account_sheet.dart';
+import 'login_screen.dart';
 
-class SettingsScreen extends StatefulWidget {
+/// Ayarlar Ekranı: Gece/Gündüz modu, 5 vurgu rengi, kamera seçimi, çıkış & hesap silme
+class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
   @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
-}
-
-class _SettingsScreenState extends State<SettingsScreen> {
-  final AppState _appState = AppState.instance;
-  late TextEditingController _urlController;
-
-  @override
-  void initState() {
-    super.initState();
-    _urlController = TextEditingController(text: _appState.serverUrl);
-  }
-
-  @override
-  void dispose() {
-    _urlController.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF111526),
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        title: Text(
-          'Ayarlar & İstatistikler',
-          style: GoogleFonts.poppins(
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            color: Colors.white,
-          ),
-        ),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+    final state = AppState.instance;
+    final p = state.palette;
+
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-          Row(
-            children: [
-              Expanded(
-                child: StatCard(
-                  icon: Icons.check_circle_outline_rounded,
-                  label: 'Öğrenilen Harf',
-                  value: '${_appState.learnedCount} / 29',
-                  color: AppTheme.successGreen,
-                ),
+            Text(
+              'Ayarlar',
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+                color: p.text,
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: StatCard(
-                  icon: Icons.emoji_events_outlined,
-                  label: 'Quiz Puanı',
-                  value: '${_appState.quizScore}',
-                  color: AppTheme.warmGold,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.06),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.white12),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            const SizedBox(height: 18),
+            _sectionLabel('GÖRÜNÜM', p),
+            const SizedBox(height: 8),
+            _groupedCard(
+              p: p,
               children: [
-                Row(
-                  children: [
-                    const Icon(Icons.dns_rounded, color: AppTheme.warmOrange),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Python API Sunucu Adresi',
-                      style: GoogleFonts.poppins(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              color: p.accentSoft,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Icon(
+                              Icons.dark_mode_outlined,
+                              size: 18,
+                              color: p.accent,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Gece Modu',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: p.text,
+                                ),
+                              ),
+                              Text(
+                                state.isDarkMode
+                                    ? 'Koyu tema aktif'
+                                    : 'Açık tema aktif',
+                                style: TextStyle(fontSize: 11, color: p.muted),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _urlController,
-                  style: GoogleFonts.poppins(color: Colors.white, fontSize: 13),
-                  decoration: InputDecoration(
-                    hintText: 'http://192.168.1.x:5000',
-                    filled: true,
-                    fillColor: Colors.black26,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
-                    ),
+                      Switch.adaptive(
+                        value: state.isDarkMode,
+                        activeTrackColor: p.accent,
+                        onChanged: state.toggleDarkMode,
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 10),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.warmOrange,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                Divider(height: 1, color: p.border),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Vurgu Rengi',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: p.text,
+                            ),
+                          ),
+                          Text(
+                            state.accent.label,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: p.accent,
+                            ),
+                          ),
+                        ],
                       ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: AppAccent.values.map((accent) {
+                          final selected = accent == state.accent;
+                          final color =
+                              state.isDarkMode ? accent.dark : accent.light;
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 12),
+                            child: InkWell(
+                              onTap: () => state.setAccent(accent),
+                              borderRadius: BorderRadius.circular(99),
+                              child: Container(
+                                width: 30,
+                                height: 30,
+                                decoration: BoxDecoration(
+                                  color: color,
+                                  shape: BoxShape.circle,
+                                  border: selected
+                                      ? Border.all(color: p.text, width: 2.5)
+                                      : null,
+                                ),
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            _sectionLabel('UYGULAMA', p),
+            const SizedBox(height: 8),
+            _groupedCard(
+              p: p,
+              children: [
+                InkWell(
+                  onTap: () => state.setUseFrontCamera(!state.useFrontCamera),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
                     ),
-                    onPressed: () {
-                      _appState.setServerUrl(_urlController.text);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Sunucu adresi kaydedildi!'),
-                          backgroundColor: AppTheme.successGreen,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Kamera Seçimi',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: p.text,
+                              ),
+                            ),
+                            Text(
+                              state.useFrontCamera
+                                  ? 'Ön Kamera'
+                                  : 'Arka Kamera',
+                              style: TextStyle(fontSize: 11, color: p.muted),
+                            ),
+                          ],
                         ),
-                      );
-                    },
-                    icon: const Icon(Icons.save_rounded, size: 18),
-                    label: Text(
-                      'Sunucu Adresini Kaydet',
-                      style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
+                        Icon(Icons.chevron_right, size: 18, color: p.muted),
+                      ],
                     ),
                   ),
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: 16),
-          SwitchListTile(
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            tileColor: Colors.white.withValues(alpha: 0.06),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            activeThumbColor: AppTheme.warmOrange,
-            title: Text(
-              'Ön Kamerayı Kullan',
-              style: GoogleFonts.poppins(
-                color: Colors.white,
-                fontWeight: FontWeight.w600,
-                fontSize: 14,
-              ),
-            ),
-            subtitle: Text(
-              _appState.useFrontCamera
-                  ? 'Selfie (Ön) kamera aktif'
-                  : 'Arka kamera aktif',
-              style: GoogleFonts.poppins(color: Colors.white60, fontSize: 12),
-            ),
-            value: _appState.useFrontCamera,
-            onChanged: (val) => _appState.setUseFrontCamera(val),
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppTheme.warmRed,
-                side: const BorderSide(color: AppTheme.warmRed),
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              onPressed: () {
-                _appState.resetProgress();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Öğrenme ilerlemesi sıfırlandı.'),
+            const SizedBox(height: 20),
+            _sectionLabel('HESAP', p),
+            const SizedBox(height: 8),
+            _groupedCard(
+              p: p,
+              children: [
+                InkWell(
+                  onTap: () {
+                    state.signOut();
+                    Navigator.of(context).pushAndRemoveUntil(
+                      MaterialPageRoute(builder: (_) => const LoginScreen()),
+                      (_) => false,
+                    );
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 13,
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: p.surfaceAlt,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(Icons.logout, size: 17, color: p.text),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Çıkış Yap',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: p.text,
+                                ),
+                              ),
+                              if (state.userEmail.isNotEmpty)
+                                Text(
+                                  state.userEmail,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: p.muted,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.chevron_right, size: 18, color: p.muted),
+                      ],
+                    ),
                   ),
-                );
-              },
-              icon: const Icon(Icons.restart_alt_rounded),
-              label: Text(
-                'Öğrenme İlerlemesini Sıfırla',
-                style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
-              ),
+                ),
+                Divider(height: 1, color: p.border),
+                InkWell(
+                  onTap: () async {
+                    final confirmed = await DeleteAccountSheet.show(context, p);
+                    if (confirmed == true && context.mounted) {
+                      state.deleteAccount();
+                      Navigator.of(context).pushAndRemoveUntil(
+                        MaterialPageRoute(builder: (_) => const LoginScreen()),
+                        (_) => false,
+                      );
+                    }
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 13,
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: p.dangerSoft,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(Icons.close, size: 17, color: p.danger),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Hesabı Sil',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: p.danger,
+                                ),
+                              ),
+                              Text(
+                                'Tüm veriler kalıcı olarak silinir',
+                                style: TextStyle(fontSize: 11, color: p.muted),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.chevron_right, size: 18, color: p.danger),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
+          ],
+        ),
       ),
+    );
+  }
+
+  Widget _sectionLabel(String text, AppPalette p) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.6,
+          color: p.muted,
+        ),
       ),
+    );
+  }
+
+  Widget _groupedCard({
+    required AppPalette p,
+    required List<Widget> children,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: p.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(children: children),
     );
   }
 }

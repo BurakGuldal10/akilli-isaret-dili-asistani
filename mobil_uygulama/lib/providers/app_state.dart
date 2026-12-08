@@ -1,28 +1,67 @@
 import 'package:flutter/foundation.dart';
+import '../core/app_theme.dart';
 import '../models/letter_info.dart';
 
-/// Uygulama genelinde öğrenilen harfleri, sunucu adresini ve istatistikleri yöneten durum sağlayıcısı
+/// Uygulama genelindeki tema, kullanıcı oturumu, kamera ve 23 harf ilerleme durumu
 class AppState extends ChangeNotifier {
   static final AppState instance = AppState._internal();
   AppState._internal();
 
-  final Set<String> _learnedLetters = {};
-  int _quizScore = 0;
-  int _totalPracticeCount = 0;
-  bool _useFrontCamera = true;
+  // Tema & Görünüm (Varsayılan: Açık Tema + Adaçayı)
+  bool _isDarkMode = false;
+  AppAccent _accent = AppAccent.sage;
 
-  String _serverUrl = const String.fromEnvironment(
-    'SERVER_URL',
-    defaultValue: kIsWeb ? 'http://localhost:5000' : 'http://172.20.10.3:5000',
-  );
+  // Oturum Durumu
+  bool _isLoggedIn = false;
+  String _userName = 'Kullanıcı';
+  String _userEmail = '';
+
+  // Kamera & İzin
+  bool _useFrontCamera = true;
+  bool _hasCameraPermission = false;
+
+  // İlerleme & Doğruluk (23 Harf)
+  final Set<String> _learnedLetters = {'A', 'B'};
+  final Map<String, int> _letterAccuracy = {'A': 95, 'B': 92};
+  String _activeLetter = 'C';
+
+  bool get isDarkMode => _isDarkMode;
+  AppAccent get accent => _accent;
+  AppPalette get palette => AppPalette.of(isDark: _isDarkMode, accent: _accent);
+
+  bool get isLoggedIn => _isLoggedIn;
+  String get userName => _userName;
+  String get userEmail => _userEmail;
+
+  bool get useFrontCamera => _useFrontCamera;
+  bool get hasCameraPermission => _hasCameraPermission;
 
   Set<String> get learnedLetters => Set.unmodifiable(_learnedLetters);
   int get learnedCount => _learnedLetters.length;
-  double get progressRatio => _learnedLetters.length / LetterInfo.alphabets.length;
-  int get quizScore => _quizScore;
-  int get totalPracticeCount => _totalPracticeCount;
-  bool get useFrontCamera => _useFrontCamera;
-  String get serverUrl => _serverUrl;
+  int get totalLetters => LetterInfo.alphabets.length;
+  double get progressRatio =>
+      totalLetters == 0 ? 0 : _learnedLetters.length / totalLetters;
+  int get progressPercent => (progressRatio * 100).round();
+
+  String get activeLetter => _activeLetter;
+
+  String get nextUnlearnedLetter {
+    for (final ch in LetterInfo.alphabets) {
+      if (!_learnedLetters.contains(ch)) return ch;
+    }
+    return LetterInfo.alphabets.first;
+  }
+
+  int get averageAccuracy {
+    if (_learnedLetters.isEmpty) return 0;
+    int sum = 0;
+    for (final ch in _learnedLetters) {
+      sum += _letterAccuracy[ch] ?? 85;
+    }
+    return (sum / _learnedLetters.length).round();
+  }
+
+  int accuracyFor(String letter) => _letterAccuracy[letter] ?? 85;
 
   bool isLearned(String letter) => _learnedLetters.contains(letter);
 
@@ -35,10 +74,25 @@ class AppState extends ChangeNotifier {
         );
   }
 
-  void markLetterLearned(String letter) {
-    _totalPracticeCount++;
-    _learnedLetters.add(letter);
-    notifyListeners();
+  void toggleDarkMode(bool value) {
+    if (_isDarkMode != value) {
+      _isDarkMode = value;
+      notifyListeners();
+    }
+  }
+
+  void setAccent(AppAccent newAccent) {
+    if (_accent != newAccent) {
+      _accent = newAccent;
+      notifyListeners();
+    }
+  }
+
+  void setActiveLetter(String letter) {
+    if (LetterInfo.alphabets.contains(letter) && _activeLetter != letter) {
+      _activeLetter = letter;
+      notifyListeners();
+    }
   }
 
   void toggleLetterLearned(String letter) {
@@ -46,21 +100,15 @@ class AppState extends ChangeNotifier {
       _learnedLetters.remove(letter);
     } else {
       _learnedLetters.add(letter);
+      _letterAccuracy.putIfAbsent(letter, () => 90);
     }
     notifyListeners();
   }
 
-  void addQuizPoints(int points) {
-    _quizScore += points;
+  void markLetterLearned(String letter, {int accuracy = 92}) {
+    _learnedLetters.add(letter);
+    _letterAccuracy[letter] = accuracy;
     notifyListeners();
-  }
-
-  void setServerUrl(String url) {
-    final trimmed = url.trim();
-    if (trimmed.isNotEmpty && trimmed != _serverUrl) {
-      _serverUrl = trimmed;
-      notifyListeners();
-    }
   }
 
   void setUseFrontCamera(bool value) {
@@ -70,10 +118,30 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  void resetProgress() {
+  void grantCameraPermission() {
+    _hasCameraPermission = true;
+    notifyListeners();
+  }
+
+  void signInWithProvider({required String provider}) {
+    _isLoggedIn = true;
+    _userName = provider == 'Apple' ? 'Mehmet' : 'Mehmet';
+    _userEmail = provider == 'Apple'
+        ? 'mehmet@icloud.com'
+        : 'mehmet@gmail.com';
+    notifyListeners();
+  }
+
+  void signOut() {
+    _isLoggedIn = false;
+    notifyListeners();
+  }
+
+  void deleteAccount() {
+    _isLoggedIn = false;
     _learnedLetters.clear();
-    _quizScore = 0;
-    _totalPracticeCount = 0;
+    _letterAccuracy.clear();
+    _activeLetter = LetterInfo.alphabets.first;
     notifyListeners();
   }
 }

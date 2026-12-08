@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'core/app_theme.dart';
-import 'screens/home_screen.dart';
+import 'providers/app_state.dart';
+import 'screens/splash_screen.dart';
 
-void main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const MyApp());
 }
@@ -12,11 +13,26 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Akıllı İşaret Dili Asistanı',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.darkTheme,
-      home: const HomeScreen(),
+    final state = AppState.instance;
+
+    return ListenableBuilder(
+      listenable: state,
+      builder: (context, _) {
+        return MaterialApp(
+          title: 'TİD Asistanı',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.buildTheme(
+            isDark: false,
+            accent: state.accent,
+          ),
+          darkTheme: AppTheme.buildTheme(
+            isDark: true,
+            accent: state.accent,
+          ),
+          themeMode: state.isDarkMode ? ThemeMode.dark : ThemeMode.light,
+          home: const SplashScreen(),
+        );
+      },
     );
   }
 }
