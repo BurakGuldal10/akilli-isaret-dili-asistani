@@ -26,7 +26,7 @@ class LoginScreen extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 28),
           child: Column(
             children: [
-              const SizedBox(height: 64),
+              const Spacer(flex: 2),
               AppLogo(
                 size: 80,
                 accentColor: state.accent.dark,
@@ -124,6 +124,7 @@ class LoginScreen extends StatelessWidget {
                   ),
                 ),
               ),
+              const Spacer(flex: 3),
             ],
           ),
         ),
