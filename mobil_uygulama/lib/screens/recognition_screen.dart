@@ -400,10 +400,14 @@ class _RecognitionScreenState extends State<RecognitionScreen>
 
                     // Genişletilmiş El Kadrajı Alanı
                     Expanded(
-                      child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 14,
+                        ),
                         child: Container(
-                          width: 250,
-                          height: 295,
+                          width: double.infinity,
+                          height: double.infinity,
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(28),
                             border: Border.all(
@@ -412,7 +416,7 @@ class _RecognitionScreenState extends State<RecognitionScreen>
                             ),
                           ),
                           alignment: Alignment.center,
-                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
                           child: _buildFrameOverlay(isPreviewReady, p),
                         ),
                       ),
