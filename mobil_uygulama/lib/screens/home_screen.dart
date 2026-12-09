@@ -17,75 +17,80 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final state = AppState.instance;
-    final p = state.palette;
-    final nextLetter = state.nextUnlearnedLetter;
-    final nextInfo = state.getGuide(nextLetter);
+    return ListenableBuilder(
+      listenable: AppState.instance,
+      builder: (context, _) {
+        final state = AppState.instance;
+        final p = state.palette;
+        final nextLetter = state.nextUnlearnedLetter;
+        final nextInfo = state.getGuide(nextLetter);
 
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildHeader(state, p),
-            const SizedBox(height: 20),
-            _buildProgressCard(context, state, p),
-            const SizedBox(height: 14),
-            _buildPrimaryCard(
-              p: p,
-              eyebrow: 'Adım Adım',
-              title: 'Harf Kartları',
-              subtitle: '23 harflik TİD rehberini keşfet',
-              icon: Icons.style_outlined,
-              filled: true,
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => LetterCardsScreen(
-                      onPracticeLetter: (letter) {
-                        state.setActiveLetter(letter);
-                        onOpenPractice();
-                      },
-                    ),
-                  ),
-                );
-              },
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildHeader(state, p),
+                const SizedBox(height: 20),
+                _buildProgressCard(context, state, p),
+                const SizedBox(height: 14),
+                _buildPrimaryCard(
+                  p: p,
+                  eyebrow: 'Adım Adım',
+                  title: 'Harf Kartları',
+                  subtitle: '23 harflik TİD rehberini keşfet',
+                  icon: Icons.style_outlined,
+                  filled: true,
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => LetterCardsScreen(
+                          onPracticeLetter: (letter) {
+                            state.setActiveLetter(letter);
+                            onOpenPractice();
+                          },
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 12),
+                _buildPrimaryCard(
+                  p: p,
+                  eyebrow: 'Canlı Tanıma',
+                  title: 'Kamerayla Pratik',
+                  subtitle: 'İşaretlerini gerçek zamanlı test et',
+                  icon: Icons.camera_alt_outlined,
+                  filled: false,
+                  onTap: onOpenPractice,
+                ),
+                const SizedBox(height: 14),
+                _buildContinueCard(
+                  context: context,
+                  p: p,
+                  letter: nextLetter,
+                  handLabel: nextInfo.handCount == 1 ? 'Tek el' : 'Çift el',
+                  onTap: () {
+                    state.setActiveLetter(nextLetter);
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => LetterCardsScreen(
+                          initialLetter: nextLetter,
+                          onPracticeLetter: (letter) {
+                            state.setActiveLetter(letter);
+                            onOpenPractice();
+                          },
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ],
             ),
-            const SizedBox(height: 12),
-            _buildPrimaryCard(
-              p: p,
-              eyebrow: 'Canlı Tanıma',
-              title: 'Kamerayla Pratik',
-              subtitle: 'İşaretlerini gerçek zamanlı test et',
-              icon: Icons.camera_alt_outlined,
-              filled: false,
-              onTap: onOpenPractice,
-            ),
-            const SizedBox(height: 14),
-            _buildContinueCard(
-              context: context,
-              p: p,
-              letter: nextLetter,
-              handLabel: nextInfo.handCount == 1 ? 'Tek el' : 'Çift el',
-              onTap: () {
-                state.setActiveLetter(nextLetter);
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => LetterCardsScreen(
-                      initialLetter: nextLetter,
-                      onPracticeLetter: (letter) {
-                        state.setActiveLetter(letter);
-                        onOpenPractice();
-                      },
-                    ),
-                  ),
-                );
-              },
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 

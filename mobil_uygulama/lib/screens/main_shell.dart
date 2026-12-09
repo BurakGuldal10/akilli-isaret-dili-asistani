@@ -23,64 +23,69 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
-    final p = AppState.instance.palette;
+    return ListenableBuilder(
+      listenable: AppState.instance,
+      builder: (context, _) {
+        final p = AppState.instance.palette;
 
-    final pages = [
-      HomeScreen(
-        onOpenPractice: () => _goToTab(1),
-        onOpenSettings: () => _goToTab(2),
-      ),
-      const RecognitionScreen(),
-      const SettingsScreen(),
-    ];
+        final pages = [
+          HomeScreen(
+            onOpenPractice: () => _goToTab(1),
+            onOpenSettings: () => _goToTab(2),
+          ),
+          const RecognitionScreen(),
+          const SettingsScreen(),
+        ];
 
-    return Scaffold(
-      backgroundColor: p.background,
-      body: IndexedStack(
-        index: _currentIndex,
-        children: pages,
-      ),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: p.surface,
-          border: Border(top: BorderSide(color: p.border)),
-        ),
-        child: SafeArea(
-          top: false,
-          child: SizedBox(
-            height: 60,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                _navItem(
-                  index: 0,
-                  icon: Icons.home_outlined,
-                  activeIcon: Icons.home_rounded,
-                  label: 'Ana Sayfa',
-                  accent: p.accent,
-                  muted: p.muted,
+        return Scaffold(
+          backgroundColor: p.background,
+          body: IndexedStack(
+            index: _currentIndex,
+            children: pages,
+          ),
+          bottomNavigationBar: Container(
+            decoration: BoxDecoration(
+              color: p.surface,
+              border: Border(top: BorderSide(color: p.border)),
+            ),
+            child: SafeArea(
+              top: false,
+              child: SizedBox(
+                height: 60,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    _navItem(
+                      index: 0,
+                      icon: Icons.home_outlined,
+                      activeIcon: Icons.home_rounded,
+                      label: 'Ana Sayfa',
+                      accent: p.accent,
+                      muted: p.muted,
+                    ),
+                    _navItem(
+                      index: 1,
+                      icon: Icons.center_focus_weak_outlined,
+                      activeIcon: Icons.center_focus_weak_rounded,
+                      label: 'Pratik',
+                      accent: p.accent,
+                      muted: p.muted,
+                    ),
+                    _navItem(
+                      index: 2,
+                      icon: Icons.settings_outlined,
+                      activeIcon: Icons.settings_rounded,
+                      label: 'Ayarlar',
+                      accent: p.accent,
+                      muted: p.muted,
+                    ),
+                  ],
                 ),
-                _navItem(
-                  index: 1,
-                  icon: Icons.center_focus_weak_outlined,
-                  activeIcon: Icons.center_focus_weak_rounded,
-                  label: 'Pratik',
-                  accent: p.accent,
-                  muted: p.muted,
-                ),
-                _navItem(
-                  index: 2,
-                  icon: Icons.settings_outlined,
-                  activeIcon: Icons.settings_rounded,
-                  label: 'Ayarlar',
-                  accent: p.accent,
-                  muted: p.muted,
-                ),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
