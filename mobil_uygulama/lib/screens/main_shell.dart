@@ -33,7 +33,7 @@ class _MainShellState extends State<MainShell> {
             onOpenPractice: () => _goToTab(1),
             onOpenSettings: () => _goToTab(2),
           ),
-          const RecognitionScreen(),
+          RecognitionScreen(isActive: _currentIndex == 1),
           const SettingsScreen(),
         ];
 

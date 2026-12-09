@@ -9,7 +9,9 @@ import '../widgets/camera_permission_dialog.dart';
 
 /// Canlı Pratik (Kamera) Ekranı: Gerçek kamera önizlemesi, izin akışı ve (?) referans penceresi
 class RecognitionScreen extends StatefulWidget {
-  const RecognitionScreen({super.key});
+  final bool isActive;
+
+  const RecognitionScreen({super.key, this.isActive = true});
 
   @override
   State<RecognitionScreen> createState() => _RecognitionScreenState();
@@ -29,7 +31,19 @@ class _RecognitionScreenState extends State<RecognitionScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     AppState.instance.addListener(_onAppStateChanged);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _initCameraFlow());
+    if (widget.isActive) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _initCameraFlow());
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant RecognitionScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.isActive && widget.isActive) {
+      _initCameraFlow();
+    } else if (oldWidget.isActive && !widget.isActive) {
+      _disposeController();
+    }
   }
 
   @override
@@ -44,7 +58,7 @@ class _RecognitionScreenState extends State<RecognitionScreen>
     final frontPref = AppState.instance.useFrontCamera;
     if (frontPref != _lastFrontPref) {
       _lastFrontPref = frontPref;
-      if (AppState.instance.hasCameraPermission) {
+      if (widget.isActive && AppState.instance.hasCameraPermission) {
         _startCamera();
       }
     }
@@ -52,8 +66,7 @@ class _RecognitionScreenState extends State<RecognitionScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final controller = _controller;
-    if (controller == null || !controller.value.isInitialized) return;
+    if (!widget.isActive) return;
 
     if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused) {
