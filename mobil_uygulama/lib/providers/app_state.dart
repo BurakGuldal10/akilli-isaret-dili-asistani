@@ -16,9 +16,10 @@ class AppState extends ChangeNotifier {
   String _userName = 'Kullanıcı';
   String _userEmail = '';
 
-  // Kamera & İzin
+  // Kamera & İzin & Model Eşiği
   bool _useFrontCamera = true;
   bool _hasCameraPermission = false;
+  double _confidenceThreshold = 0.55;
 
   // İlerleme & Doğruluk (23 Harf)
   final Set<String> _learnedLetters = {'A', 'B'};
@@ -35,6 +36,7 @@ class AppState extends ChangeNotifier {
 
   bool get useFrontCamera => _useFrontCamera;
   bool get hasCameraPermission => _hasCameraPermission;
+  double get confidenceThreshold => _confidenceThreshold;
 
   Set<String> get learnedLetters => Set.unmodifiable(_learnedLetters);
   int get learnedCount => _learnedLetters.length;
@@ -114,6 +116,14 @@ class AppState extends ChangeNotifier {
   void setUseFrontCamera(bool value) {
     if (_useFrontCamera != value) {
       _useFrontCamera = value;
+      notifyListeners();
+    }
+  }
+
+  void setConfidenceThreshold(double value) {
+    final clamped = value.clamp(0.30, 0.90);
+    if ((_confidenceThreshold - clamped).abs() > 0.001) {
+      _confidenceThreshold = clamped;
       notifyListeners();
     }
   }

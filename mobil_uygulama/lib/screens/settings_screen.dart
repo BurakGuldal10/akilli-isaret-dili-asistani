@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../core/app_theme.dart';
+import '../models/letter_info.dart';
 import '../providers/app_state.dart';
+import '../services/onnx_inference_service.dart';
 import '../widgets/delete_account_sheet.dart';
 import 'login_screen.dart';
 
@@ -10,8 +12,9 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final onnx = OnnxInferenceService.instance;
     return ListenableBuilder(
-      listenable: AppState.instance,
+      listenable: Listenable.merge([AppState.instance, onnx]),
       builder: (context, _) {
         final state = AppState.instance;
         final p = state.palette;
@@ -185,6 +188,134 @@ class SettingsScreen extends StatelessWidget {
                             Icon(Icons.chevron_right, size: 18, color: p.muted),
                           ],
                         ),
+                      ),
+                    ),
+                    Divider(height: 1, color: p.border),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              color: p.accentSoft,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Icon(
+                              onnx.errorMessage != null
+                                  ? Icons.error_outline
+                                  : Icons.memory_rounded,
+                              size: 18,
+                              color: onnx.errorMessage != null
+                                  ? p.danger
+                                  : p.accent,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Çevrimdışı ONNX Model Durumu',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: p.text,
+                                  ),
+                                ),
+                                Text(
+                                  onnx.errorMessage != null
+                                      ? onnx.errorMessage!
+                                      : onnx.isLoading
+                                          ? 'Model cihazda yükleniyor...'
+                                          : onnx.isLoaded
+                                              ? 'Hazır · MobileNetV2 (${onnx.classCount} Harf, Sunucusuz)'
+                                              : 'Cihaz içi hazır · ${LetterInfo.alphabets.length} Harf (Çevrimdışı)',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: onnx.errorMessage != null
+                                        ? p.danger
+                                        : p.muted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: onnx.errorMessage != null
+                                  ? p.dangerSoft
+                                  : p.accentSoft,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              onnx.errorMessage != null
+                                  ? 'Hata'
+                                  : onnx.isLoaded
+                                      ? 'Aktif'
+                                      : 'Çevrimdışı',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: onnx.errorMessage != null
+                                    ? p.danger
+                                    : p.accent,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Divider(height: 1, color: p.border),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'Güven Eşiği',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: p.text,
+                                ),
+                              ),
+                              Text(
+                                '%${(state.confidenceThreshold * 100).round()}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: p.accent,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Tahminin kabul edilmesi için gereken minimum model güveni',
+                            style: TextStyle(fontSize: 11, color: p.muted),
+                          ),
+                          Slider(
+                            value: state.confidenceThreshold,
+                            min: 0.30,
+                            max: 0.90,
+                            divisions: 12,
+                            activeColor: p.accent,
+                            onChanged: state.setConfidenceThreshold,
+                          ),
+                        ],
                       ),
                     ),
                   ],

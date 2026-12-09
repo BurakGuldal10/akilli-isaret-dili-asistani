@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:math' as math;
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -5,9 +7,11 @@ import 'package:permission_handler/permission_handler.dart';
 import '../core/app_theme.dart';
 import '../models/letter_info.dart';
 import '../providers/app_state.dart';
+import '../services/image_converter.dart';
+import '../services/onnx_inference_service.dart';
 import '../widgets/camera_permission_dialog.dart';
 
-/// Canlı Pratik (Kamera) Ekranı: Gerçek kamera önizlemesi, izin akışı ve (?) referans penceresi
+/// Canlı Pratik (Kamera) Ekranı: Gerçek kamera önizlemesi, el rehber karesi ve cihaz içi ONNX tahmini
 class RecognitionScreen extends StatefulWidget {
   final bool isActive;
 
@@ -19,6 +23,12 @@ class RecognitionScreen extends StatefulWidget {
 
 class _RecognitionScreenState extends State<RecognitionScreen>
     with WidgetsBindingObserver {
+  static const double _cropFraction = 0.72;
+  static const Duration _mobileInferenceInterval = Duration(milliseconds: 180);
+  static const Duration _webInferenceInterval = Duration(milliseconds: 450);
+
+  final OnnxInferenceService _onnx = OnnxInferenceService.instance;
+
   CameraController? _controller;
   List<CameraDescription> _cameras = [];
   bool _isInitializing = false;
@@ -26,11 +36,18 @@ class _RecognitionScreenState extends State<RecognitionScreen>
   String? _cameraError;
   bool _lastFrontPref = AppState.instance.useFrontCamera;
 
+  Timer? _webFrameTimer;
+  bool _isProcessingFrame = false;
+  DateTime _lastInferenceAt = DateTime.fromMillisecondsSinceEpoch(0);
+  PredictionResult? _latestPrediction;
+  int _consecutiveMatches = 0;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     AppState.instance.addListener(_onAppStateChanged);
+    _onnx.initialize();
     if (widget.isActive) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _initCameraFlow());
     }
@@ -78,9 +95,19 @@ class _RecognitionScreenState extends State<RecognitionScreen>
   }
 
   Future<void> _disposeController() async {
+    _webFrameTimer?.cancel();
+    _webFrameTimer = null;
+    _isProcessingFrame = false;
+    _onnx.resetSmoothing();
+
     final controller = _controller;
     _controller = null;
     if (controller != null) {
+      try {
+        if (!kIsWeb && controller.value.isStreamingImages) {
+          await controller.stopImageStream();
+        }
+      } catch (_) {}
       await controller.dispose();
     }
   }
@@ -88,6 +115,7 @@ class _RecognitionScreenState extends State<RecognitionScreen>
   Future<void> _initCameraFlow() async {
     if (!mounted) return;
     final state = AppState.instance;
+    unawaited(_onnx.initialize());
 
     // Web platformunda permission_handler yerine doğrudan kamera başlatılır
     if (kIsWeb) {
@@ -170,6 +198,11 @@ class _RecognitionScreenState extends State<RecognitionScreen>
         selected,
         ResolutionPreset.medium,
         enableAudio: false,
+        imageFormatGroup: kIsWeb
+            ? ImageFormatGroup.jpeg
+            : (defaultTargetPlatform == TargetPlatform.iOS
+                ? ImageFormatGroup.bgra8888
+                : ImageFormatGroup.yuv420),
       );
 
       await controller.initialize();
@@ -181,7 +214,11 @@ class _RecognitionScreenState extends State<RecognitionScreen>
       setState(() {
         _controller = controller;
         _isInitializing = false;
+        _latestPrediction = null;
+        _consecutiveMatches = 0;
       });
+
+      _startInferenceLoop(controller);
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -192,12 +229,147 @@ class _RecognitionScreenState extends State<RecognitionScreen>
     }
   }
 
+  void _startInferenceLoop(CameraController controller) {
+    _onnx.resetSmoothing();
+    if (kIsWeb) {
+      _webFrameTimer?.cancel();
+      _webFrameTimer = Timer.periodic(_webInferenceInterval, (_) {
+        _captureAndPredictWeb();
+      });
+    } else {
+      controller.startImageStream((image) {
+        _processMobileCameraImage(image, controller.description);
+      });
+    }
+  }
+
+  Future<void> _captureAndPredictWeb() async {
+    final controller = _controller;
+    if (!mounted ||
+        controller == null ||
+        !controller.value.isInitialized ||
+        _isProcessingFrame ||
+        !_onnx.isLoaded) {
+      return;
+    }
+
+    _isProcessingFrame = true;
+    try {
+      final file = await controller.takePicture();
+      final bytes = await file.readAsBytes();
+      final tensorData = convertEncodedBytesToTensor({
+        'bytes': bytes,
+        'mirrorHorizontal': false,
+        'cropFraction': _cropFraction,
+      });
+
+      if (tensorData != null && mounted) {
+        final result = await _onnx.predict(
+          tensorData,
+          confidenceThreshold: AppState.instance.confidenceThreshold,
+        );
+        _handlePredictionResult(result);
+      }
+    } catch (_) {
+      // Web kare yakalama sırasında geçici hataları yoksay
+    } finally {
+      _isProcessingFrame = false;
+    }
+  }
+
+  Future<void> _processMobileCameraImage(
+    CameraImage image,
+    CameraDescription description,
+  ) async {
+    if (!mounted || _isProcessingFrame || !_onnx.isLoaded) return;
+
+    final now = DateTime.now();
+    if (now.difference(_lastInferenceAt) < _mobileInferenceInterval) {
+      return;
+    }
+
+    _isProcessingFrame = true;
+    _lastInferenceAt = now;
+
+    try {
+      final isFront = description.lensDirection == CameraLensDirection.front;
+      final Map<String, dynamic> params;
+
+      if (image.planes.length == 1) {
+        params = {
+          'isBgra': true,
+          'width': image.width,
+          'height': image.height,
+          'sensorOrientation': description.sensorOrientation,
+          'isFrontCamera': isFront,
+          'cropFraction': _cropFraction,
+          'bgraBytes': Uint8List.fromList(image.planes[0].bytes),
+          'bytesPerRow': image.planes[0].bytesPerRow,
+        };
+      } else if (image.planes.length >= 3) {
+        params = {
+          'isBgra': false,
+          'width': image.width,
+          'height': image.height,
+          'sensorOrientation': description.sensorOrientation,
+          'isFrontCamera': isFront,
+          'cropFraction': _cropFraction,
+          'yBytes': Uint8List.fromList(image.planes[0].bytes),
+          'uBytes': Uint8List.fromList(image.planes[1].bytes),
+          'vBytes': Uint8List.fromList(image.planes[2].bytes),
+          'yRowStride': image.planes[0].bytesPerRow,
+          'uvRowStride': image.planes[1].bytesPerRow,
+          'uvPixelStride': image.planes[1].bytesPerPixel ?? 1,
+        };
+      } else {
+        return;
+      }
+
+      final tensorData = await compute(convertCameraFrameToTensorIsolate, params);
+      if (tensorData != null && mounted) {
+        final result = await _onnx.predict(
+          tensorData,
+          confidenceThreshold: AppState.instance.confidenceThreshold,
+        );
+        _handlePredictionResult(result);
+      }
+    } catch (_) {
+      // Kare işleme hatasında akışı durdurma
+    } finally {
+      _isProcessingFrame = false;
+    }
+  }
+
+  void _handlePredictionResult(PredictionResult? result) {
+    if (!mounted || result == null) return;
+    final state = AppState.instance;
+    final target = state.activeLetter;
+
+    if (result.meetsThreshold && result.letter == target) {
+      _consecutiveMatches++;
+      if (_consecutiveMatches >= 2) {
+        state.markLetterLearned(target, accuracy: result.confidencePercent);
+      }
+    } else {
+      _consecutiveMatches = 0;
+    }
+
+    setState(() {
+      _latestPrediction = result;
+    });
+  }
+
   void _stepLetter(int delta) {
     final state = AppState.instance;
     const list = LetterInfo.alphabets;
     final idx = list.indexOf(state.activeLetter);
     final nextIdx = (idx + delta) % list.length;
     state.setActiveLetter(list[nextIdx < 0 ? list.length - 1 : nextIdx]);
+    _onnx.resetSmoothing();
+    setState(() {
+      _latestPrediction = null;
+      _consecutiveMatches = 0;
+    });
   }
 
   void _showReferenceModal(
@@ -307,7 +479,7 @@ class _RecognitionScreenState extends State<RecognitionScreen>
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: AppState.instance,
+      listenable: Listenable.merge([AppState.instance, _onnx]),
       builder: (context, _) {
         final state = AppState.instance;
         final p = state.palette;
@@ -316,6 +488,10 @@ class _RecognitionScreenState extends State<RecognitionScreen>
         final controller = _controller;
         final isPreviewReady =
             controller != null && controller.value.isInitialized;
+        final prediction = _latestPrediction;
+        final isMatched = prediction != null &&
+            prediction.meetsThreshold &&
+            prediction.letter == target;
 
         return Container(
           color: p.cameraBg,
@@ -398,7 +574,7 @@ class _RecognitionScreenState extends State<RecognitionScreen>
                       ),
                     ),
 
-                    // Genişletilmiş El Kadrajı Alanı (Sağa/sola kaydırarak harf geçişi)
+                    // Merkezdeki Kare El Rehber Alanı (Sağa/sola kaydırarak harf geçişi)
                     Expanded(
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
@@ -410,25 +586,67 @@ class _RecognitionScreenState extends State<RecognitionScreen>
                             _stepLetter(-1);
                           }
                         },
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 24,
-                            vertical: 14,
-                          ),
-                          child: Container(
-                            width: double.infinity,
-                            height: double.infinity,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(28),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.45),
-                                width: 2,
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final boxSize = math.min(
+                                  constraints.maxWidth,
+                                  constraints.maxHeight,
+                                ) *
+                                _cropFraction;
+
+                            return Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  AnimatedContainer(
+                                    duration: const Duration(milliseconds: 220),
+                                    width: boxSize,
+                                    height: boxSize,
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(24),
+                                      border: Border.all(
+                                        color: isMatched
+                                            ? const Color(0xFF6EE7B7)
+                                            : Colors.white
+                                                .withValues(alpha: 0.72),
+                                        width: isMatched ? 3 : 2,
+                                      ),
+                                      color: isMatched
+                                          ? const Color(0xFF6EE7B7)
+                                              .withValues(alpha: 0.10)
+                                          : Colors.transparent,
+                                    ),
+                                    alignment: Alignment.center,
+                                    padding: const EdgeInsets.all(16),
+                                    child: _buildFrameOverlay(
+                                      isPreviewReady,
+                                      isMatched,
+                                      target,
+                                    ),
+                                  ),
+                                  if (isPreviewReady && _cameraError == null)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 10),
+                                      child: Text(
+                                        isMatched
+                                            ? 'Harika! $target harfi doğrulandı'
+                                            : 'Elinizi bu karenin içine yerleştirin',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: isMatched
+                                              ? FontWeight.w600
+                                              : FontWeight.w400,
+                                          color: isMatched
+                                              ? const Color(0xFF6EE7B7)
+                                              : Colors.white
+                                                  .withValues(alpha: 0.78),
+                                        ),
+                                      ),
+                                    ),
+                                ],
                               ),
-                            ),
-                            alignment: Alignment.center,
-                            padding: const EdgeInsets.symmetric(horizontal: 24),
-                            child: _buildFrameOverlay(isPreviewReady, p),
-                          ),
+                            );
+                          },
                         ),
                       ),
                     ),
@@ -448,7 +666,7 @@ class _RecognitionScreenState extends State<RecognitionScreen>
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'ALGILANAN',
+                                'ALGILANAN (CİHAZ İÇİ)',
                                 style: TextStyle(
                                   fontSize: 10,
                                   letterSpacing: 0.6,
@@ -456,30 +674,10 @@ class _RecognitionScreenState extends State<RecognitionScreen>
                                 ),
                               ),
                               const SizedBox(height: 2),
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.baseline,
-                                textBaseline: TextBaseline.alphabetic,
-                                children: [
-                                  Text(
-                                    target,
-                                    style: const TextStyle(
-                                      fontSize: 24,
-                                      fontWeight: FontWeight.w700,
-                                      color: Color(0xFF6EE7B7),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    isPreviewReady
-                                        ? 'Model bekleniyor'
-                                        : 'Kamera hazır değil',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w500,
-                                      color: Color(0xFF6EE7B7),
-                                    ),
-                                  ),
-                                ],
+                              _buildPredictionReadout(
+                                isPreviewReady: isPreviewReady,
+                                prediction: prediction,
+                                isMatched: isMatched,
                               ),
                             ],
                           ),
@@ -509,7 +707,94 @@ class _RecognitionScreenState extends State<RecognitionScreen>
     );
   }
 
-  Widget _buildFrameOverlay(bool isPreviewReady, AppPalette p) {
+  Widget _buildPredictionReadout({
+    required bool isPreviewReady,
+    required PredictionResult? prediction,
+    required bool isMatched,
+  }) {
+    if (!isPreviewReady) {
+      return Text(
+        'Kamera hazır değil',
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+          color: Colors.white.withValues(alpha: 0.75),
+        ),
+      );
+    }
+
+    if (_onnx.errorMessage != null) {
+      return Text(
+        'Model yükleme hatası',
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+          color: Colors.redAccent.shade100,
+        ),
+      );
+    }
+
+    if (!_onnx.isLoaded) {
+      return Text(
+        'ONNX model yükleniyor...',
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+          color: Colors.white.withValues(alpha: 0.8),
+        ),
+      );
+    }
+
+    if (prediction == null) {
+      return Text(
+        'El bekleniyor...',
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+          color: Colors.white.withValues(alpha: 0.8),
+        ),
+      );
+    }
+
+    final displayChar = prediction.meetsThreshold ? prediction.letter : '-';
+    final color = isMatched
+        ? const Color(0xFF6EE7B7)
+        : (prediction.meetsThreshold
+            ? Colors.amberAccent
+            : Colors.white.withValues(alpha: 0.65));
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        Text(
+          displayChar,
+          style: TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w700,
+            color: color,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          prediction.meetsThreshold
+              ? '%${prediction.confidencePercent} güven'
+              : 'Düşük güven (%${prediction.confidencePercent})',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            color: color,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFrameOverlay(
+    bool isPreviewReady,
+    bool isMatched,
+    String target,
+  ) {
     if (_isInitializing) {
       return const CircularProgressIndicator(color: Colors.white, strokeWidth: 2);
     }
@@ -545,13 +830,20 @@ class _RecognitionScreenState extends State<RecognitionScreen>
         ],
       );
     }
-    if (isPreviewReady) {
-      return Text(
-        'Elinizi bu alanın içinde tutun',
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          fontSize: 12,
-          color: Colors.white.withValues(alpha: 0.72),
+    if (isPreviewReady && isMatched) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.45),
+          borderRadius: BorderRadius.circular(99),
+        ),
+        child: Text(
+          '$target ✓',
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF6EE7B7),
+          ),
         ),
       );
     }
