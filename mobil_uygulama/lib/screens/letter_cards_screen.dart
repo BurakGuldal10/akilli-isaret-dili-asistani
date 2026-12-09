@@ -19,11 +19,48 @@ class LetterCardsScreen extends StatefulWidget {
 
 class _LetterCardsScreenState extends State<LetterCardsScreen> {
   late String _selectedLetter;
+  final ScrollController _stripController = ScrollController();
 
   @override
   void initState() {
     super.initState();
     _selectedLetter = widget.initialLetter ?? AppState.instance.activeLetter;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollStripToSelected());
+  }
+
+  @override
+  void dispose() {
+    _stripController.dispose();
+    super.dispose();
+  }
+
+  void _selectLetter(String ch) {
+    setState(() => _selectedLetter = ch);
+    AppState.instance.setActiveLetter(ch);
+    _scrollStripToSelected();
+  }
+
+  void _stepLetter(int delta) {
+    const list = LetterInfo.alphabets;
+    final idx = list.indexOf(_selectedLetter);
+    final nextIdx = (idx + delta) % list.length;
+    _selectLetter(list[nextIdx < 0 ? list.length - 1 : nextIdx]);
+  }
+
+  void _scrollStripToSelected() {
+    if (!_stripController.hasClients) return;
+    final idx = LetterInfo.alphabets.indexOf(_selectedLetter);
+    if (idx < 0) return;
+    // Her kutu 42px + 8px boşluk = 50px
+    final target = (idx * 50.0 - 120).clamp(
+      0.0,
+      _stripController.position.maxScrollExtent,
+    );
+    _stripController.animateTo(
+      target,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOut,
+    );
   }
 
   @override
@@ -84,10 +121,20 @@ class _LetterCardsScreenState extends State<LetterCardsScreen> {
               ),
             ),
             Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Center(
-                  child: Container(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onHorizontalDragEnd: (details) {
+                  final v = details.primaryVelocity ?? 0;
+                  if (v < -250) {
+                    _stepLetter(1);
+                  } else if (v > 250) {
+                    _stepLetter(-1);
+                  }
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Center(
+                    child: Container(
                     padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
                       color: p.surface,
@@ -263,6 +310,7 @@ class _LetterCardsScreenState extends State<LetterCardsScreen> {
                     ),
                   ),
                 ),
+                ),
               ),
             ),
             // Alt kaydırma çubuksuz 23 harf şeridi
@@ -286,6 +334,7 @@ class _LetterCardsScreenState extends State<LetterCardsScreen> {
                       behavior: ScrollConfiguration.of(context)
                           .copyWith(scrollbars: false),
                       child: ListView.separated(
+                        controller: _stripController,
                         scrollDirection: Axis.horizontal,
                         itemCount: LetterInfo.alphabets.length,
                         separatorBuilder: (_, __) => const SizedBox(width: 8),
@@ -294,10 +343,7 @@ class _LetterCardsScreenState extends State<LetterCardsScreen> {
                           final active = ch == _selectedLetter;
                           final learned = state.isLearned(ch);
                           return InkWell(
-                            onTap: () {
-                              setState(() => _selectedLetter = ch);
-                              state.setActiveLetter(ch);
-                            },
+                            onTap: () => _selectLetter(ch),
                             borderRadius: BorderRadius.circular(12),
                             child: Container(
                               width: 42,

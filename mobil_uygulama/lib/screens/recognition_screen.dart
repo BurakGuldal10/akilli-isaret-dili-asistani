@@ -398,26 +398,37 @@ class _RecognitionScreenState extends State<RecognitionScreen>
                       ),
                     ),
 
-                    // Genişletilmiş El Kadrajı Alanı
+                    // Genişletilmiş El Kadrajı Alanı (Sağa/sola kaydırarak harf geçişi)
                     Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 24,
-                          vertical: 14,
-                        ),
-                        child: Container(
-                          width: double.infinity,
-                          height: double.infinity,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(28),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.45),
-                              width: 2,
-                            ),
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onHorizontalDragEnd: (details) {
+                          final v = details.primaryVelocity ?? 0;
+                          if (v < -250) {
+                            _stepLetter(1);
+                          } else if (v > 250) {
+                            _stepLetter(-1);
+                          }
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 24,
+                            vertical: 14,
                           ),
-                          alignment: Alignment.center,
-                          padding: const EdgeInsets.symmetric(horizontal: 24),
-                          child: _buildFrameOverlay(isPreviewReady, p),
+                          child: Container(
+                            width: double.infinity,
+                            height: double.infinity,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(28),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.45),
+                                width: 2,
+                              ),
+                            ),
+                            alignment: Alignment.center,
+                            padding: const EdgeInsets.symmetric(horizontal: 24),
+                            child: _buildFrameOverlay(isPreviewReady, p),
+                          ),
                         ),
                       ),
                     ),
