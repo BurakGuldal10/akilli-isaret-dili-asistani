@@ -1,47 +1,185 @@
 import 'dart:typed_data';
 import 'package:image/image.dart' as img;
 
-/// Arka plan Isolate içinde YUV420 kamera verisini 320x240 JPEG formatına dönüştürür.
-Uint8List? convertYuvToJpegIsolate(Map<String, dynamic> params) {
-  try {
-    final int width = params['width'];
-    final int height = params['height'];
-    final Uint8List yBytes = params['yBytes'];
-    final Uint8List uBytes = params['uBytes'];
-    final Uint8List vBytes = params['vBytes'];
-    final int uvRowStride = params['uvRowStride'];
-    final int uvPixelStride = params['uvPixelStride'];
+/// Modelin beklediği giriş boyutu (MobileNetV2: 224x224)
+const int kModelInputSize = 224;
 
-    final imgBuffer = img.Image(width: width, height: height);
+/// ImageNet kanal ortalamaları ve standart sapmaları (RGB sırası)
+const List<double> _mean = [0.485, 0.456, 0.406];
+const List<double> _std = [0.229, 0.224, 0.225];
 
-    for (int y = 0; y < height; y++) {
-      for (int x = 0; x < width; x++) {
-        final int uvIndex = uvPixelStride * (x ~/ 2) + uvRowStride * (y ~/ 2);
-        final int index = y * width + x;
+/// Merkezdeki kare rehber alanı kırpar, 224x224 boyutuna ölçekler ve
+/// ImageNet normalizasyonlu [1, 3, 224, 224] (NCHW) Float32List tensörüne çevirir.
+Float32List imageToNchwTensor(
+  img.Image source, {
+  double cropFraction = 0.72,
+}) {
+  final int minSide = source.width < source.height ? source.width : source.height;
+  final int cropSize =
+      (minSide * cropFraction.clamp(0.3, 1.0)).round().clamp(1, minSide);
+  final int offsetX = (source.width - cropSize) ~/ 2;
+  final int offsetY = (source.height - cropSize) ~/ 2;
 
-        final int yp = yBytes[index];
-        final int up = uBytes[uvIndex];
-        final int vp = vBytes[uvIndex];
+  final cropped = img.copyCrop(
+    source,
+    x: offsetX,
+    y: offsetY,
+    width: cropSize,
+    height: cropSize,
+  );
 
-        int r = (yp + 1.402 * (vp - 128)).round();
-        int g = (yp - 0.344136 * (up - 128) - 0.714136 * (vp - 128)).round();
-        int b = (yp + 1.772 * (up - 128)).round();
-
-        imgBuffer.setPixelRgb(
-          x,
-          y,
-          r.clamp(0, 255),
-          g.clamp(0, 255),
-          b.clamp(0, 255),
+  final resized = (cropped.width == kModelInputSize &&
+          cropped.height == kModelInputSize)
+      ? cropped
+      : img.copyResize(
+          cropped,
+          width: kModelInputSize,
+          height: kModelInputSize,
+          interpolation: img.Interpolation.linear,
         );
-      }
-    }
 
-    final rotated = img.copyRotate(imgBuffer, angle: -90);
-    final flipped = img.flipHorizontal(rotated);
-    final resized = img.copyResize(flipped, width: 320, height: 240);
-    return Uint8List.fromList(img.encodeJpg(resized, quality: 75));
+  const int channelStride = kModelInputSize * kModelInputSize;
+  final tensor = Float32List(3 * channelStride);
+
+  for (int y = 0; y < kModelInputSize; y++) {
+    final int rowOffset = y * kModelInputSize;
+    for (int x = 0; x < kModelInputSize; x++) {
+      final pixel = resized.getPixel(x, y);
+      final int idx = rowOffset + x;
+
+      final double r = pixel.r / 255.0;
+      final double g = pixel.g / 255.0;
+      final double b = pixel.b / 255.0;
+
+      tensor[idx] = (r - _mean[0]) / _std[0];
+      tensor[channelStride + idx] = (g - _mean[1]) / _std[1];
+      tensor[2 * channelStride + idx] = (b - _mean[2]) / _std[2];
+    }
+  }
+
+  return tensor;
+}
+
+/// Web veya dosya/bayt tabanlı kamera karelerini (JPEG/PNG)
+/// [1, 3, 224, 224] NCHW Float32List tensörüne dönüştürür.
+Float32List? convertEncodedBytesToTensor(Map<String, dynamic> params) {
+  try {
+    final Uint8List bytes = params['bytes'] as Uint8List;
+    final bool mirrorHorizontal = params['mirrorHorizontal'] as bool? ?? false;
+    final double cropFraction = params['cropFraction'] as double? ?? 0.72;
+
+    final decoded = img.decodeImage(bytes);
+    if (decoded == null) return null;
+
+    final oriented = mirrorHorizontal ? img.flipHorizontal(decoded) : decoded;
+    return imageToNchwTensor(oriented, cropFraction: cropFraction);
   } catch (_) {
     return null;
   }
+}
+
+/// Arka plan Isolate içinde mobil kamera karesini (YUV420 veya BGRA8888)
+/// kırpıp [1, 3, 224, 224] NCHW Float32List tensörüne dönüştürür.
+Float32List? convertCameraFrameToTensorIsolate(Map<String, dynamic> params) {
+  try {
+    final int width = params['width'] as int;
+    final int height = params['height'] as int;
+    final int sensorOrientation = params['sensorOrientation'] as int? ?? 0;
+    final bool isFrontCamera = params['isFrontCamera'] as bool? ?? true;
+    final double cropFraction = params['cropFraction'] as double? ?? 0.72;
+    final bool isBgra = params['isBgra'] as bool? ?? false;
+
+    late img.Image rgbImage;
+
+    if (isBgra) {
+      final Uint8List bgraBytes = params['bgraBytes'] as Uint8List;
+      final int bytesPerRow = params['bytesPerRow'] as int;
+      rgbImage = _bgraToImage(bgraBytes, width, height, bytesPerRow);
+    } else {
+      final Uint8List yBytes = params['yBytes'] as Uint8List;
+      final Uint8List uBytes = params['uBytes'] as Uint8List;
+      final Uint8List vBytes = params['vBytes'] as Uint8List;
+      final int yRowStride = params['yRowStride'] as int;
+      final int uvRowStride = params['uvRowStride'] as int;
+      final int uvPixelStride = params['uvPixelStride'] as int;
+      rgbImage = _yuv420ToImage(
+        yBytes: yBytes,
+        uBytes: uBytes,
+        vBytes: vBytes,
+        width: width,
+        height: height,
+        yRowStride: yRowStride,
+        uvRowStride: uvRowStride,
+        uvPixelStride: uvPixelStride,
+      );
+    }
+
+    img.Image oriented = sensorOrientation != 0
+        ? img.copyRotate(rgbImage, angle: sensorOrientation)
+        : rgbImage;
+
+    if (isFrontCamera) {
+      oriented = img.flipHorizontal(oriented);
+    }
+
+    return imageToNchwTensor(oriented, cropFraction: cropFraction);
+  } catch (_) {
+    return null;
+  }
+}
+
+img.Image _bgraToImage(
+  Uint8List bytes,
+  int width,
+  int height,
+  int bytesPerRow,
+) {
+  final image = img.Image(width: width, height: height);
+  for (int y = 0; y < height; y++) {
+    final int rowStart = y * bytesPerRow;
+    for (int x = 0; x < width; x++) {
+      final int offset = rowStart + x * 4;
+      final int b = bytes[offset];
+      final int g = bytes[offset + 1];
+      final int r = bytes[offset + 2];
+      image.setPixelRgb(x, y, r, g, b);
+    }
+  }
+  return image;
+}
+
+img.Image _yuv420ToImage({
+  required Uint8List yBytes,
+  required Uint8List uBytes,
+  required Uint8List vBytes,
+  required int width,
+  required int height,
+  required int yRowStride,
+  required int uvRowStride,
+  required int uvPixelStride,
+}) {
+  final image = img.Image(width: width, height: height);
+
+  for (int y = 0; y < height; y++) {
+    final int yRowOffset = y * yRowStride;
+    final int uvRowOffset = (y >> 1) * uvRowStride;
+    for (int x = 0; x < width; x++) {
+      final int yIndex = yRowOffset + x;
+      final int uvIndex = uvRowOffset + (x >> 1) * uvPixelStride;
+
+      final int yp = yBytes[yIndex];
+      final int up = uBytes[uvIndex];
+      final int vp = vBytes[uvIndex];
+
+      final int r = (yp + 1.402 * (vp - 128)).round().clamp(0, 255);
+      final int g = (yp - 0.344136 * (up - 128) - 0.714136 * (vp - 128))
+          .round()
+          .clamp(0, 255);
+      final int b = (yp + 1.772 * (up - 128)).round().clamp(0, 255);
+
+      image.setPixelRgb(x, y, r, g, b);
+    }
+  }
+
+  return image;
 }
