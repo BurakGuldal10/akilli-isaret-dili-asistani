@@ -93,6 +93,7 @@ class OnnxInferenceService extends ChangeNotifier {
   Future<PredictionResult?> predict(
     Float32List inputTensorData, {
     double confidenceThreshold = 0.55,
+    bool useSmoothing = true,
   }) async {
     if (!_isLoaded || _session == null) {
       final ok = await initialize();
@@ -118,13 +119,14 @@ class OnnxInferenceService extends ChangeNotifier {
       }
 
       final probabilities = _softmax(logits);
-      final smoothed = _applySmoothing(probabilities);
+      final scores =
+          useSmoothing ? _applySmoothing(probabilities) : probabilities;
 
       int bestIndex = 0;
-      double bestScore = smoothed[0];
-      for (int i = 1; i < smoothed.length; i++) {
-        if (smoothed[i] > bestScore) {
-          bestScore = smoothed[i];
+      double bestScore = scores[0];
+      for (int i = 1; i < scores.length; i++) {
+        if (scores[i] > bestScore) {
+          bestScore = scores[i];
           bestIndex = i;
         }
       }
