@@ -4,7 +4,7 @@ import '../providers/app_state.dart';
 import 'completed_letters_screen.dart';
 import 'letter_cards_screen.dart';
 
-/// Ana Sayfa: Modern Asimetrik Bento Grid Düzeni
+/// Ana Sayfa: 3. referans görseldeki canlı pastel bloklar + koyu alt panel oyunsu düzeni
 class HomeScreen extends StatelessWidget {
   final VoidCallback onOpenPractice;
   final VoidCallback onOpenSettings;
@@ -25,106 +25,191 @@ class HomeScreen extends StatelessWidget {
         final nextLetter = state.nextUnlearnedLetter;
         final nextInfo = state.getGuide(nextLetter);
 
-        return Stack(
-          children: [
-            // Çift taraflı canlı ambient arka plan ışıltısı
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: const Alignment(0.85, -0.85),
-                    radius: 0.95,
-                    colors: [p.glow, Colors.transparent],
-                  ),
-                ),
-              ),
-            ),
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: const Alignment(-0.85, 0.55),
-                    radius: 0.9,
-                    colors: [p.glowSecondary, Colors.transparent],
-                  ),
-                ),
-              ),
-            ),
-            SafeArea(
-              bottom: false,
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 110),
+        return SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              // ÜST BÖLÜM: FERAH ZEMİN + CANLI PASTEL BLOKLAR
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _buildTopBar(state, p),
-                    const SizedBox(height: 22),
-                    // BENTO 1: BÜYÜK İLERLEME KARTI
-                    _buildProgressBento(context, state, p),
-                    const SizedBox(height: 14),
-                    // BENTO 2: YAN YANA 2 BÜYÜK KART (ÖĞREN & CANLI AI PRATİK)
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildBentoCardsAction(
-                            p: p,
-                            onTap: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => LetterCardsScreen(
-                                    onPracticeLetter: (letter) {
-                                      state.setActiveLetter(letter);
-                                      onOpenPractice();
-                                    },
-                                  ),
+                    const SizedBox(height: 16),
+
+                    // Oyunsu Hedef Şeridi (Lavanta)
+                    InkWell(
+                      onTap: () {
+                        state.setActiveLetter(nextLetter);
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => LetterCardsScreen(
+                              initialLetter: nextLetter,
+                              onPracticeLetter: (letter) {
+                                state.setActiveLetter(letter);
+                                onOpenPractice();
+                              },
+                            ),
+                          ),
+                        );
+                      },
+                      borderRadius: BorderRadius.circular(20),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFDFD5FF),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 38,
+                              height: 38,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF14161D),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                nextLetter,
+                                style: const TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
                                 ),
-                              );
-                            },
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Günün Hedefi',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFF14161D),
+                                    ),
+                                  ),
+                                  Text(
+                                    '$nextLetter Harfini öğren (${nextInfo.handCount == 1 ? 'Tek el' : 'Çift el'})',
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w500,
+                                      color: Color(0xFF3E3A54),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Icon(
+                              Icons.play_arrow_rounded,
+                              color: Color(0xFF14161D),
+                              size: 24,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // İstatistik Başlığı
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'İlerleme',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.3,
+                            color: p.text,
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _buildBentoCameraAction(
-                            p: p,
-                            onTap: onOpenPractice,
+                        Text(
+                          '23 Harf · TİD',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: p.muted,
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 14),
-                    // BENTO 3: ALT İKİLİ (KALDIĞIN YER & TAMAMLANANLAR)
+                    const SizedBox(height: 10),
+
+                    // 3. Görseldeki Yan Yana Canlı Pastel Bloklar (Fıstık Yeşili + Lavanta)
                     Row(
                       children: [
                         Expanded(
-                          flex: 6,
-                          child: _buildContinueBento(
-                            p: p,
-                            letter: nextLetter,
-                            handLabel:
-                                nextInfo.handCount == 1 ? 'Tek el' : 'Çift el',
-                            onTap: () {
-                              state.setActiveLetter(nextLetter);
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => LetterCardsScreen(
-                                    initialLetter: nextLetter,
-                                    onPracticeLetter: (letter) {
-                                      state.setActiveLetter(letter);
-                                      onOpenPractice();
-                                    },
+                          child: Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFC4F5B8),
+                              borderRadius: BorderRadius.circular(22),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Başarı',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF1C3B1A),
                                   ),
                                 ),
-                              );
-                            },
+                                const SizedBox(height: 6),
+                                Text(
+                                  '%${state.progressPercent}',
+                                  style: const TextStyle(
+                                    fontSize: 30,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: -1,
+                                    color: Color(0xFF14161D),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 10),
                         Expanded(
-                          flex: 4,
-                          child: _buildCompletedMiniBento(
-                            context: context,
-                            state: state,
-                            p: p,
+                          child: Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFD8A8),
+                              borderRadius: BorderRadius.circular(22),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Öğrenilen',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF4A2C0A),
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  '${state.learnedCount} / ${state.totalLetters}',
+                                  style: const TextStyle(
+                                    fontSize: 30,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: -1,
+                                    color: Color(0xFF14161D),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ],
@@ -132,488 +217,227 @@ class HomeScreen extends StatelessWidget {
                   ],
                 ),
               ),
-            ),
-          ],
+
+              // ALT BÖLÜM: 3. GÖRSELDEKİ İKONİK KOYU PANEL (#14161D)
+              Expanded(
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 100),
+                  decoration: const BoxDecoration(
+                    color: Color(0xFF14161D),
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(34),
+                    ),
+                  ),
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      _darkPanelRow(
+                        color: const Color(0xFF3B82F6),
+                        icon: Icons.style_rounded,
+                        title: 'Harf Kartları',
+                        subtitle: 'Görerek öğren ve işaretle',
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => LetterCardsScreen(
+                                onPracticeLetter: (letter) {
+                                  state.setActiveLetter(letter);
+                                  onOpenPractice();
+                                },
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 14),
+                      _darkPanelRow(
+                        color: const Color(0xFFEC4899),
+                        icon: Icons.emoji_events_rounded,
+                        title: 'Tamamlananlar',
+                        subtitle: 'Ort. doğruluk: %${state.averageAccuracy}',
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => CompletedLettersScreen(
+                                onReviewLetter: (letter) {
+                                  state.setActiveLetter(letter);
+                                  onOpenPractice();
+                                },
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                      const Spacer(),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton.icon(
+                          onPressed: onOpenPractice,
+                          icon: const Icon(Icons.auto_awesome, size: 18),
+                          label: const Text(
+                            'Kamerayla AI Pratik Başlat',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            elevation: 0,
+                            backgroundColor: const Color(0xFF232734),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 15),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         );
       },
     );
   }
 
   Widget _buildTopBar(AppState state, AppPalette p) {
-    final initials = state.userName.isNotEmpty
-        ? state.userName.substring(0, 1).toUpperCase()
-        : 'K';
-
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        Text(
+          'Merhaba, ${state.userName}',
+          style: TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.7,
+            color: p.text,
+          ),
+        ),
+        Row(
           children: [
-            Text(
-              'Merhaba, ${state.userName}',
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.7,
-                color: p.text,
+            // Oyunsu Seri / Puan Rozeti
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF0D4),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.local_fire_department_rounded,
+                    size: 16,
+                    color: Color(0xFFFF6B00),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    '${state.learnedCount}',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF14161D),
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 2),
-            Text(
-              'Bugün hangi harfi pratik yapalım?',
-              style: TextStyle(fontSize: 13, color: p.muted),
+            const SizedBox(width: 8),
+            InkWell(
+              onTap: onOpenSettings,
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: p.accent,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.person_rounded,
+                  size: 19,
+                  color: Colors.white,
+                ),
+              ),
             ),
           ],
-        ),
-        InkWell(
-          onTap: onOpenSettings,
-          borderRadius: BorderRadius.circular(99),
-          child: Container(
-            width: 44,
-            height: 44,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: p.surface,
-              shape: BoxShape.circle,
-              border: Border.all(color: p.border),
-              boxShadow: p.cardShadow,
-            ),
-            child: Text(
-              initials,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-                color: p.accent,
-              ),
-            ),
-          ),
         ),
       ],
     );
   }
 
-  Widget _buildProgressBento(
-    BuildContext context,
-    AppState state,
-    AppPalette p,
-  ) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: p.surface,
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: p.border),
-        boxShadow: p.cardShadow,
-      ),
-      child: Column(
+  Widget _darkPanelRow({
+    required Color color,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Row(
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: p.accentSoft,
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                    child: Text(
-                      'ÖĞRENME DURUMU',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.8,
-                        color: p.accent,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
-                    children: [
-                      Text(
-                        '%${state.progressPercent}',
-                        style: TextStyle(
-                          fontSize: 38,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -1.5,
-                          color: p.text,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        '${state.learnedCount} / ${state.totalLetters} harf',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          color: p.muted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              SizedBox(
-                width: 56,
-                height: 56,
-                child: CircularProgressIndicator(
-                  value: state.progressRatio,
-                  strokeWidth: 7,
-                  backgroundColor: p.surfaceAlt,
-                  valueColor: AlwaysStoppedAnimation<Color>(p.accent),
-                  strokeCap: StrokeCap.round,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
           Container(
-            height: 10,
-            width: double.infinity,
+            width: 48,
+            height: 48,
             decoration: BoxDecoration(
-              color: p.surfaceAlt,
-              borderRadius: BorderRadius.circular(99),
+              color: color,
+              borderRadius: BorderRadius.circular(14),
             ),
-            child: FractionallySizedBox(
-              alignment: Alignment.centerLeft,
-              widthFactor: state.progressRatio.clamp(0.03, 1.0),
-              child: Container(
-                decoration: BoxDecoration(
-                  gradient: p.primaryGradient,
-                  borderRadius: BorderRadius.circular(99),
-                ),
-              ),
-            ),
+            child: Icon(icon, color: Colors.white, size: 24),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBentoCardsAction({
-    required AppPalette p,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(28),
-      child: Container(
-        height: 176,
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          gradient: p.primaryGradient,
-          borderRadius: BorderRadius.circular(28),
-          boxShadow: [
-            BoxShadow(
-              color: p.accent.withValues(alpha: 0.34),
-              blurRadius: 22,
-              offset: const Offset(0, 10),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Icon(
-                    Icons.style_rounded,
-                    color: p.accentText,
-                    size: 20,
-                  ),
-                ),
-                Icon(
-                  Icons.arrow_outward_rounded,
-                  color: p.accentText.withValues(alpha: 0.8),
-                  size: 18,
-                ),
-              ],
-            ),
-            Column(
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Harf\nKartları',
-                  style: TextStyle(
-                    fontSize: 19,
-                    height: 1.15,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.4,
-                    color: p.accentText,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '23 harfi keşfet',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: p.accentText.withValues(alpha: 0.82),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildBentoCameraAction({
-    required AppPalette p,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(28),
-      child: Container(
-        height: 176,
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFFEC4899), Color(0xFF6366F1)],
-          ),
-          borderRadius: BorderRadius.circular(28),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFFEC4899).withValues(alpha: 0.30),
-              blurRadius: 22,
-              offset: const Offset(0, 10),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.22),
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.auto_awesome,
-                        size: 12,
-                        color: Colors.white,
-                      ),
-                      SizedBox(width: 4),
-                      Text(
-                        'AI',
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(
-                  Icons.arrow_outward_rounded,
-                  color: Colors.white.withValues(alpha: 0.6),
-                  size: 18,
-                ),
-              ],
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Kamera\nPratiği',
-                  style: TextStyle(
-                    fontSize: 19,
-                    height: 1.15,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.4,
+                  title,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
                     color: Colors.white,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 2),
                 Text(
-                  'Canlı AI tanıma',
+                  subtitle,
                   style: TextStyle(
-                    fontSize: 11.5,
-                    color: Colors.white.withValues(alpha: 0.65),
+                    fontSize: 12,
+                    color: Colors.white.withValues(alpha: 0.6),
                   ),
                 ),
               ],
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildContinueBento({
-    required AppPalette p,
-    required String letter,
-    required String handLabel,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(24),
-      child: Container(
-        height: 106,
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: p.surface,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: p.border),
-          boxShadow: p.cardShadow,
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 52,
-              height: 52,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xFFFF9F1A), Color(0xFFFF5E57)],
-                ),
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Text(
-                letter,
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.white,
-                ),
+          ),
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.2),
               ),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Sıradaki',
-                    style: TextStyle(fontSize: 11, color: p.muted),
-                  ),
-                  Text(
-                    '$letter Harfi',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: p.text,
-                    ),
-                  ),
-                  Text(
-                    handLabel,
-                    style: TextStyle(fontSize: 11, color: p.accent),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCompletedMiniBento({
-    required BuildContext context,
-    required AppState state,
-    required AppPalette p,
-  }) {
-    return InkWell(
-      onTap: () {
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => CompletedLettersScreen(
-              onReviewLetter: (letter) {
-                state.setActiveLetter(letter);
-                onOpenPractice();
-              },
+            child: const Icon(
+              Icons.arrow_forward_rounded,
+              size: 16,
+              color: Colors.white,
             ),
           ),
-        );
-      },
-      borderRadius: BorderRadius.circular(24),
-      child: Container(
-        height: 106,
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF10B981), Color(0xFF0EA5E9)],
-          ),
-          borderRadius: BorderRadius.circular(24),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF10B981).withValues(alpha: 0.25),
-              blurRadius: 16,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Bitenler',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white.withValues(alpha: 0.85),
-                  ),
-                ),
-                const Icon(
-                  Icons.chevron_right_rounded,
-                  size: 16,
-                  color: Colors.white,
-                ),
-              ],
-            ),
-            Text(
-              '${state.learnedCount}',
-              style: const TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -1,
-                color: Colors.white,
-              ),
-            ),
-          ],
-        ),
+        ],
       ),
     );
   }

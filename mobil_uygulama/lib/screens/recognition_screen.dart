@@ -604,35 +604,39 @@ class _RecognitionScreenState extends State<RecognitionScreen>
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  AnimatedContainer(
-                                    duration: const Duration(milliseconds: 220),
-                                    width: boxSize,
-                                    height: boxSize,
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(24),
-                                      border: Border.all(
-                                        color: isMatched
-                                            ? const Color(0xFF6EE7B7)
-                                            : isWrong
-                                                ? Colors.redAccent.shade100
-                                                : Colors.white
-                                                    .withValues(alpha: 0.78),
-                                        width: (isMatched || isWrong) ? 3 : 2,
-                                      ),
+                                  CustomPaint(
+                                    painter: _ViewfinderCornerPainter(
                                       color: isMatched
                                           ? const Color(0xFF6EE7B7)
-                                              .withValues(alpha: 0.10)
                                           : isWrong
-                                              ? Colors.redAccent
-                                                  .withValues(alpha: 0.10)
-                                              : Colors.transparent,
+                                              ? Colors.redAccent.shade100
+                                              : Colors.white
+                                                  .withValues(alpha: 0.9),
+                                      strokeWidth:
+                                          (isMatched || isWrong) ? 4 : 3,
                                     ),
-                                    alignment: Alignment.center,
-                                    padding: const EdgeInsets.all(16),
-                                    child: _buildFrameOverlay(
-                                      isPreviewReady,
-                                      isMatched,
-                                      isWrong,
+                                    child: AnimatedContainer(
+                                      duration:
+                                          const Duration(milliseconds: 220),
+                                      width: boxSize,
+                                      height: boxSize,
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(24),
+                                        color: isMatched
+                                            ? const Color(0xFF6EE7B7)
+                                                .withValues(alpha: 0.12)
+                                            : isWrong
+                                                ? Colors.redAccent
+                                                    .withValues(alpha: 0.12)
+                                                : Colors.transparent,
+                                      ),
+                                      alignment: Alignment.center,
+                                      padding: const EdgeInsets.all(16),
+                                      child: _buildFrameOverlay(
+                                        isPreviewReady,
+                                        isMatched,
+                                        isWrong,
+                                      ),
                                     ),
                                   ),
                                   if (isPreviewReady && _cameraError == null)
@@ -1029,4 +1033,70 @@ class _RecognitionScreenState extends State<RecognitionScreen>
       ),
     );
   }
+}
+
+/// 2. referans görseldeki 4 köşeli L-şekilli AR/AI vizör köşeleri
+class _ViewfinderCornerPainter extends CustomPainter {
+  final Color color;
+  final double strokeWidth;
+
+  const _ViewfinderCornerPainter({
+    required this.color,
+    this.strokeWidth = 3,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+
+    const r = 24.0;
+    const len = 32.0;
+    final w = size.width;
+    final h = size.height;
+
+    // Sol üst
+    canvas.drawPath(
+      Path()
+        ..moveTo(0, len)
+        ..lineTo(0, r)
+        ..quadraticBezierTo(0, 0, r, 0)
+        ..lineTo(len, 0),
+      paint,
+    );
+    // Sağ üst
+    canvas.drawPath(
+      Path()
+        ..moveTo(w - len, 0)
+        ..lineTo(w - r, 0)
+        ..quadraticBezierTo(w, 0, w, r)
+        ..lineTo(w, len),
+      paint,
+    );
+    // Sağ alt
+    canvas.drawPath(
+      Path()
+        ..moveTo(w, h - len)
+        ..lineTo(w, h - r)
+        ..quadraticBezierTo(w, h, w - r, h)
+        ..lineTo(w - len, h),
+      paint,
+    );
+    // Sol alt
+    canvas.drawPath(
+      Path()
+        ..moveTo(len, h)
+        ..lineTo(r, h)
+        ..quadraticBezierTo(0, h, 0, h - r)
+        ..lineTo(0, h - len),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _ViewfinderCornerPainter oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.strokeWidth != strokeWidth;
 }

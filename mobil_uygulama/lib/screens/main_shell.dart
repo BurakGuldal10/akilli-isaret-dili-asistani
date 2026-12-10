@@ -1,11 +1,10 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../providers/app_state.dart';
 import 'home_screen.dart';
 import 'recognition_screen.dart';
 import 'settings_screen.dart';
 
-/// 3 sekmeli modern yüzen buzlu cam (floating pill) alt gezinme kabuğu
+/// 2. referans görseldeki gibi ortasında büyük yuvarlak kamera aksiyon butonu bulunan 3 sekmeli alt bar
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
 
@@ -51,65 +50,83 @@ class _MainShellState extends State<MainShell> {
           bottomNavigationBar: SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(28),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                  child: Container(
-                    height: 64,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    decoration: BoxDecoration(
-                      color: isCameraTab
-                          ? Colors.black.withValues(alpha: 0.55)
-                          : p.surface.withValues(alpha: 0.88),
-                      borderRadius: BorderRadius.circular(28),
-                      border: Border.all(
-                        color: isCameraTab
-                            ? Colors.white.withValues(alpha: 0.14)
-                            : p.border.withValues(alpha: 0.8),
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.08),
-                          blurRadius: 24,
-                          offset: const Offset(0, 10),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        _navItem(
-                          index: 0,
-                          icon: Icons.home_outlined,
-                          activeIcon: Icons.home_rounded,
-                          label: 'Ana Sayfa',
-                          accent: p.accent,
-                          accentSoft: p.accentSoft,
-                          muted: isCameraTab ? Colors.white70 : p.muted,
-                        ),
-                        _navItem(
-                          index: 1,
-                          icon: Icons.center_focus_weak_outlined,
-                          activeIcon: Icons.center_focus_weak_rounded,
-                          label: 'Pratik',
-                          accent: p.accent,
-                          accentSoft: p.accentSoft,
-                          muted: isCameraTab ? Colors.white70 : p.muted,
-                        ),
-                        _navItem(
-                          index: 2,
-                          icon: Icons.settings_outlined,
-                          activeIcon: Icons.settings_rounded,
-                          label: 'Ayarlar',
-                          accent: p.accent,
-                          accentSoft: p.accentSoft,
-                          muted: isCameraTab ? Colors.white70 : p.muted,
-                        ),
-                      ],
-                    ),
+              padding: const EdgeInsets.fromLTRB(22, 0, 22, 12),
+              child: Container(
+                height: 68,
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                decoration: BoxDecoration(
+                  color: isCameraTab ? const Color(0xFF14161D) : p.surface,
+                  borderRadius: BorderRadius.circular(30),
+                  border: Border.all(
+                    color: isCameraTab
+                        ? Colors.white.withValues(alpha: 0.12)
+                        : p.border,
                   ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.12),
+                      blurRadius: 24,
+                      offset: const Offset(0, 10),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    _sideNavItem(
+                      index: 0,
+                      icon: Icons.home_outlined,
+                      activeIcon: Icons.home_rounded,
+                      label: 'Ana Sayfa',
+                      accent: p.accent,
+                      muted: isCameraTab ? Colors.white60 : p.muted,
+                    ),
+                    // Ortadaki Büyük Yuvarlak Kamera/Pratik Butonu
+                    GestureDetector(
+                      onTap: () => _goToTab(1),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 220),
+                        width: 54,
+                        height: 54,
+                        decoration: BoxDecoration(
+                          gradient: isCameraTab
+                              ? p.primaryGradient
+                              : const LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [
+                                    Color(0xFF14161D),
+                                    Color(0xFF2B3040),
+                                  ],
+                                ),
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: (isCameraTab
+                                      ? p.accent
+                                      : const Color(0xFF14161D))
+                                  .withValues(alpha: 0.35),
+                              blurRadius: 14,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
+                        ),
+                        child: const Icon(
+                          Icons.center_focus_strong_rounded,
+                          color: Colors.white,
+                          size: 26,
+                        ),
+                      ),
+                    ),
+                    _sideNavItem(
+                      index: 2,
+                      icon: Icons.settings_outlined,
+                      activeIcon: Icons.settings_rounded,
+                      label: 'Ayarlar',
+                      accent: p.accent,
+                      muted: isCameraTab ? Colors.white60 : p.muted,
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -119,54 +136,36 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  Widget _navItem({
+  Widget _sideNavItem({
     required int index,
     required IconData icon,
     required IconData activeIcon,
     required String label,
     required Color accent,
-    required Color accentSoft,
     required Color muted,
   }) {
     final active = _currentIndex == index;
+    final color = active ? accent : muted;
 
-    return Expanded(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => _goToTab(index),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-          margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(
-            color: active ? accentSoft : Colors.transparent,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                active ? activeIcon : icon,
-                size: 20,
-                color: active ? accent : muted,
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _goToTab(index),
+      child: SizedBox(
+        width: 84,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(active ? activeIcon : icon, size: 24, color: color),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                color: color,
               ),
-              if (active) ...[
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    label,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: accent,
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

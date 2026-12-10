@@ -299,66 +299,84 @@ class _LetterCardsScreenState extends State<LetterCardsScreen> {
                               Row(
                                 children: [
                                   Expanded(
-                                    child: OutlinedButton(
-                                      onPressed: () {
+                                    child: GestureDetector(
+                                      onTap: () {
                                         setState(() {
                                           state.toggleLetterLearned(
                                             _selectedLetter,
                                           );
                                         });
                                       },
-                                      style: OutlinedButton.styleFrom(
-                                        backgroundColor: isLearned
-                                            ? p.accentSoft
-                                            : p.background,
-                                        foregroundColor:
-                                            isLearned ? p.accent : p.text,
-                                        side: BorderSide(
-                                          color: isLearned
-                                              ? p.accent
-                                              : p.border,
-                                        ),
+                                      child: Container(
                                         padding: const EdgeInsets.symmetric(
                                           vertical: 14,
                                         ),
-                                        shape: RoundedRectangleBorder(
+                                        alignment: Alignment.center,
+                                        decoration: BoxDecoration(
+                                          color: isLearned
+                                              ? const Color(0xFF22C55E)
+                                              : p.surfaceAlt,
                                           borderRadius:
                                               BorderRadius.circular(18),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: isLearned
+                                                  ? const Color(0xFF15803D)
+                                                  : p.border,
+                                              offset: const Offset(0, 4),
+                                            ),
+                                          ],
                                         ),
-                                      ),
-                                      child: Text(
-                                        isLearned ? '✓ Öğrenildi' : '✓ Öğrendim',
-                                        style: const TextStyle(
-                                          fontSize: 13.5,
-                                          fontWeight: FontWeight.w600,
+                                        child: Text(
+                                          isLearned
+                                              ? '✓ Öğrenildi'
+                                              : '✓ Öğrendim',
+                                          style: TextStyle(
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: isLearned
+                                                ? Colors.white
+                                                : p.text,
+                                          ),
                                         ),
                                       ),
                                     ),
                                   ),
-                                  const SizedBox(width: 10),
+                                  const SizedBox(width: 12),
                                   Expanded(
-                                    child: ElevatedButton(
-                                      onPressed: () {
+                                    child: GestureDetector(
+                                      onTap: () {
                                         Navigator.of(context).pop();
                                         widget.onPracticeLetter(_selectedLetter);
                                       },
-                                      style: ElevatedButton.styleFrom(
-                                        elevation: 0,
-                                        backgroundColor: p.accent,
-                                        foregroundColor: p.accentText,
+                                      child: Container(
                                         padding: const EdgeInsets.symmetric(
                                           vertical: 14,
                                         ),
-                                        shape: RoundedRectangleBorder(
+                                        alignment: Alignment.center,
+                                        decoration: BoxDecoration(
+                                          color: p.accent,
                                           borderRadius:
                                               BorderRadius.circular(18),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: Color.lerp(
+                                                    p.accent,
+                                                    Colors.black,
+                                                    0.3,
+                                                  ) ??
+                                                  p.accent,
+                                              offset: const Offset(0, 4),
+                                            ),
+                                          ],
                                         ),
-                                      ),
-                                      child: const Text(
-                                        '◎ Pratik Yap',
-                                        style: TextStyle(
-                                          fontSize: 13.5,
-                                          fontWeight: FontWeight.w600,
+                                        child: Text(
+                                          '◎ Pratik Yap',
+                                          style: TextStyle(
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: p.accentText,
+                                          ),
                                         ),
                                       ),
                                     ),
