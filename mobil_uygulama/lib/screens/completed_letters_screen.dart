@@ -60,11 +60,12 @@ class CompletedLettersScreen extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Container(
-                      padding: const EdgeInsets.all(14),
+                      padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
                         color: p.surface,
-                        borderRadius: BorderRadius.circular(18),
+                        borderRadius: BorderRadius.circular(20),
                         border: Border.all(color: p.border),
+                        boxShadow: p.cardShadow,
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -80,7 +81,7 @@ class CompletedLettersScreen extends StatelessWidget {
                                 TextSpan(
                                   text: '${state.learnedCount} ',
                                   style: TextStyle(
-                                    fontSize: 20,
+                                    fontSize: 22,
                                     fontWeight: FontWeight.w700,
                                     color: p.accent,
                                   ),
@@ -102,11 +103,12 @@ class CompletedLettersScreen extends StatelessWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Container(
-                      padding: const EdgeInsets.all(14),
+                      padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
                         color: p.surface,
-                        borderRadius: BorderRadius.circular(18),
+                        borderRadius: BorderRadius.circular(20),
                         border: Border.all(color: p.border),
+                        boxShadow: p.cardShadow,
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -119,7 +121,7 @@ class CompletedLettersScreen extends StatelessWidget {
                           Text(
                             '%${state.averageAccuracy}',
                             style: TextStyle(
-                              fontSize: 20,
+                              fontSize: 22,
                               fontWeight: FontWeight.w700,
                               color: p.accent,
                             ),
@@ -154,8 +156,9 @@ class CompletedLettersScreen extends StatelessWidget {
                           ),
                           decoration: BoxDecoration(
                             color: p.surface,
-                            borderRadius: BorderRadius.circular(18),
+                            borderRadius: BorderRadius.circular(20),
                             border: Border.all(color: p.border),
+                            boxShadow: p.cardShadow,
                           ),
                           child: Row(
                             children: [
