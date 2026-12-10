@@ -20,8 +20,9 @@ class SettingsScreen extends StatelessWidget {
         final p = state.palette;
 
         return SafeArea(
+          bottom: false,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 110),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -131,8 +132,8 @@ class SettingsScreen extends StatelessWidget {
                                   onTap: () => state.setAccent(accent),
                                   borderRadius: BorderRadius.circular(99),
                                   child: Container(
-                                    width: 30,
-                                    height: 30,
+                                    width: 32,
+                                    height: 32,
                                     decoration: BoxDecoration(
                                       color: color,
                                       shape: BoxShape.circle,
@@ -140,6 +141,15 @@ class SettingsScreen extends StatelessWidget {
                                           ? Border.all(color: p.text, width: 2.5)
                                           : null,
                                     ),
+                                    child: selected
+                                        ? Icon(
+                                            Icons.check,
+                                            size: 16,
+                                            color: state.isDarkMode
+                                                ? const Color(0xFF0F172A)
+                                                : Colors.white,
+                                          )
+                                        : null,
                                   ),
                                 ),
                               );
@@ -464,8 +474,9 @@ class SettingsScreen extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: p.surface,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(color: p.border),
+        boxShadow: p.cardShadow,
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(children: children),

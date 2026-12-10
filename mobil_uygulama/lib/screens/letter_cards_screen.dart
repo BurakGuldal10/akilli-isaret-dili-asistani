@@ -134,13 +134,19 @@ class _LetterCardsScreenState extends State<LetterCardsScreen> {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: Center(
-                    child: Container(
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      color: p.surface,
-                      borderRadius: BorderRadius.circular(28),
-                      border: Border.all(color: p.border),
-                    ),
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 220),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeIn,
+                      child: Container(
+                        key: ValueKey(_selectedLetter),
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          color: p.surface,
+                          borderRadius: BorderRadius.circular(28),
+                          border: Border.all(color: p.border),
+                          boxShadow: p.cardShadow,
+                        ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -308,8 +314,9 @@ class _LetterCardsScreenState extends State<LetterCardsScreen> {
                         ),
                       ],
                     ),
+                      ),
+                    ),
                   ),
-                ),
                 ),
               ),
             ),

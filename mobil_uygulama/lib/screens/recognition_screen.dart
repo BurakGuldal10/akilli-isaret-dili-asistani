@@ -532,6 +532,9 @@ class _RecognitionScreenState extends State<RecognitionScreen>
                             decoration: BoxDecoration(
                               color: Colors.black.withValues(alpha: 0.45),
                               borderRadius: BorderRadius.circular(99),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.16),
+                              ),
                             ),
                             child: RichText(
                               text: TextSpan(
@@ -734,13 +737,16 @@ class _RecognitionScreenState extends State<RecognitionScreen>
                         ),
                       ),
 
-                    // Alt Algılama Özet Kartı
+                    // Alt Algılama Özet Kartı (Yüzen alt menünün üzerinde temiz boşluk)
                     Container(
-                      margin: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                      margin: const EdgeInsets.fromLTRB(16, 0, 16, 96),
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.42),
-                        borderRadius: BorderRadius.circular(20),
+                        color: Colors.black.withValues(alpha: 0.48),
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.14),
+                        ),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
