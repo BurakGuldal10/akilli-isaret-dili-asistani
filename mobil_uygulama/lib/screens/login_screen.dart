@@ -3,7 +3,7 @@ import '../providers/app_state.dart';
 import '../widgets/app_logo.dart';
 import 'main_shell.dart';
 
-/// Kullanıcı Giriş Sayfası: Modern ambient derinlik, sade Apple & Google girişi
+/// Kullanıcı Giriş Sayfası: Üst Hero Canvas + Alttan Yükselen Modern Giriş Paneli
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -22,11 +22,11 @@ class _LoginScreenState extends State<LoginScreen>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 550),
+      duration: const Duration(milliseconds: 600),
     );
     _fade = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
     _slide = Tween<Offset>(
-      begin: const Offset(0, 0.04),
+      begin: const Offset(0, 0.06),
       end: Offset.zero,
     ).animate(
       CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
@@ -53,153 +53,207 @@ class _LoginScreenState extends State<LoginScreen>
     final p = state.palette;
 
     return Scaffold(
-      backgroundColor: p.background,
-      body: Stack(
+      backgroundColor: const Color(0xFF101614),
+      body: Column(
         children: [
-          // Üstte yumuşak AI ambient ışık halesi
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: const Alignment(0, -0.42),
-                  radius: 0.9,
-                  colors: [p.glow, Colors.transparent],
+          // Üst Koyu AI Hero Sahnesi
+          Expanded(
+            flex: 5,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: RadialGradient(
+                      center: const Alignment(0, 0.1),
+                      radius: 0.95,
+                      colors: [
+                        state.accent.light.withValues(alpha: 0.35),
+                        const Color(0xFF101614),
+                      ],
+                    ),
+                  ),
                 ),
-              ),
-            ),
-          ),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 28),
-              child: FadeTransition(
-                opacity: _fade,
-                child: SlideTransition(
-                  position: _slide,
-                  child: Column(
-                    children: [
-                      const Spacer(flex: 2),
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: p.surface.withValues(alpha: 0.8),
-                          borderRadius: BorderRadius.circular(30),
-                          border: Border.all(color: p.border),
-                          boxShadow: p.cardShadow,
-                        ),
-                        child: AppLogo(
-                          size: 76,
-                          accentColor: state.accent.dark,
-                        ),
-                      ),
-                      const SizedBox(height: 22),
-                      Text(
-                        'TİD Asistanı',
-                        style: TextStyle(
-                          fontSize: 27,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.7,
-                          color: p.text,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      SizedBox(
-                        width: 245,
-                        child: Text(
-                          'Türk İşaret Dilini sade adımlarla öğren ve kamerayla pratik yap.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            height: 1.5,
-                            color: p.muted,
+                SafeArea(
+                  bottom: false,
+                  child: FadeTransition(
+                    opacity: _fade,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
                           ),
-                        ),
-                      ),
-                      const SizedBox(height: 44),
-                      // Apple Butonu
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton.icon(
-                          onPressed: () => _handleSignIn(context, 'Apple'),
-                          icon: const Icon(Icons.apple, size: 21),
-                          label: const Text(
-                            'Apple ile Devam Et',
-                            style: TextStyle(
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: -0.1,
-                            ),
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            elevation: 0,
-                            backgroundColor: state.isDarkMode
-                                ? Colors.white
-                                : const Color(0xFF111111),
-                            foregroundColor: state.isDarkMode
-                                ? const Color(0xFF111111)
-                                : Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(18),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      // Google Butonu
-                      Container(
-                        width: double.infinity,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(18),
-                          boxShadow: p.cardShadow,
-                        ),
-                        child: OutlinedButton(
-                          onPressed: () => _handleSignIn(context, 'Google'),
-                          style: OutlinedButton.styleFrom(
-                            backgroundColor: p.surface,
-                            foregroundColor: p.text,
-                            side: BorderSide(color: p.border),
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(18),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(99),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.14),
                             ),
                           ),
                           child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
+                            mainAxisSize: MainAxisSize.min,
                             children: [
                               Container(
-                                width: 20,
-                                height: 20,
-                                alignment: Alignment.center,
+                                width: 7,
+                                height: 7,
                                 decoration: BoxDecoration(
-                                  color: p.accentSoft,
+                                  color: state.accent.dark,
                                   shape: BoxShape.circle,
                                 ),
-                                child: Text(
-                                  'G',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w800,
-                                    color: p.accent,
-                                  ),
-                                ),
                               ),
-                              const SizedBox(width: 10),
-                              const Text(
-                                'Google ile Devam Et',
+                              const SizedBox(width: 7),
+                              Text(
+                                'Yapay Zekâ Destekli TİD',
                                 style: TextStyle(
-                                  fontSize: 14.5,
+                                  fontSize: 11,
                                   fontWeight: FontWeight.w600,
-                                  letterSpacing: -0.1,
+                                  color: Colors.white.withValues(alpha: 0.9),
                                 ),
                               ),
                             ],
                           ),
                         ),
-                      ),
-                      const Spacer(flex: 3),
-                    ],
+                        const SizedBox(height: 22),
+                        AppLogo(
+                          size: 92,
+                          accentColor: state.accent.dark,
+                          backgroundColor: const Color(0xFF1A2420),
+                        ),
+                        const SizedBox(height: 18),
+                        const Text(
+                          'TİD Asistanı',
+                          style: TextStyle(
+                            fontSize: 28,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.8,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
+              ],
+            ),
+          ),
+
+          // Alt Beyaz/Yüzey Giriş Paneli
+          SlideTransition(
+            position: _slide,
+            child: Container(
+              width: double.infinity,
+              padding: EdgeInsets.fromLTRB(
+                26,
+                28,
+                26,
+                28 + MediaQuery.of(context).padding.bottom,
+              ),
+              decoration: BoxDecoration(
+                color: p.surface,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(34),
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Hoş Geldiniz',
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.5,
+                      color: p.text,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '23 harflik Türk İşaret Dili alfabesini görerek öğrenin ve kameranızla anında pratik yapın.',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      height: 1.45,
+                      color: p.muted,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: () => _handleSignIn(context, 'Apple'),
+                      icon: const Icon(Icons.apple, size: 22),
+                      label: const Text(
+                        'Apple ile Devam Et',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        elevation: 0,
+                        backgroundColor: state.isDarkMode
+                            ? Colors.white
+                            : const Color(0xFF111111),
+                        foregroundColor: state.isDarkMode
+                            ? const Color(0xFF111111)
+                            : Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton(
+                      onPressed: () => _handleSignIn(context, 'Google'),
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: p.background,
+                        foregroundColor: p.text,
+                        side: BorderSide(color: p.border),
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 20,
+                            height: 20,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: p.accentSoft,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Text(
+                              'G',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: p.accent,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          const Text(
+                            'Google ile Devam Et',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

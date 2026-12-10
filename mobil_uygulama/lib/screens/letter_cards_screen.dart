@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/letter_info.dart';
 import '../providers/app_state.dart';
 
-/// Harf ve Kart Ekranı (1. Seçenek + Öğrendim Butonu): El görseli öncelikli 23 harf kartı
+/// Harf ve Kart Ekranı: Tam ekran modern sahne, yüzen eylem barı ve harf şeridi
 class LetterCardsScreen extends StatefulWidget {
   final String? initialLetter;
   final ValueChanged<String> onPracticeLetter;
@@ -51,8 +51,7 @@ class _LetterCardsScreenState extends State<LetterCardsScreen> {
     if (!_stripController.hasClients) return;
     final idx = LetterInfo.alphabets.indexOf(_selectedLetter);
     if (idx < 0) return;
-    // Her kutu 42px + 8px boşluk = 50px
-    final target = (idx * 50.0 - 120).clamp(
+    final target = (idx * 52.0 - 120).clamp(
       0.0,
       _stripController.position.maxScrollExtent,
     );
@@ -73,270 +72,312 @@ class _LetterCardsScreenState extends State<LetterCardsScreen> {
 
     return Scaffold(
       backgroundColor: p.background,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: Row(
-                children: [
-                  InkWell(
-                    onTap: () => Navigator.of(context).pop(),
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: p.surface,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: p.border),
-                      ),
-                      child: Icon(Icons.chevron_left, color: p.text),
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(
-                      'Harf Kartları',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: p.text,
-                      ),
-                    ),
-                  ),
-                  SizedBox(
-                    width: 44,
-                    child: Text(
-                      '$index / ${LetterInfo.alphabets.length}',
-                      textAlign: TextAlign.right,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: p.muted,
-                      ),
-                    ),
-                  ),
-                ],
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: const Alignment(0, -0.35),
+                  radius: 0.85,
+                  colors: [p.glow, Colors.transparent],
+                ),
               ),
             ),
-            Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onHorizontalDragEnd: (details) {
-                  final v = details.primaryVelocity ?? 0;
-                  if (v < -250) {
-                    _stepLetter(1);
-                  } else if (v > 250) {
-                    _stepLetter(-1);
-                  }
-                },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Center(
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 220),
-                      switchInCurve: Curves.easeOutCubic,
-                      switchOutCurve: Curves.easeIn,
-                      child: Container(
-                        key: ValueKey(_selectedLetter),
-                        padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          color: p.surface,
-                          borderRadius: BorderRadius.circular(28),
-                          border: Border.all(color: p.border),
-                          boxShadow: p.cardShadow,
-                        ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: p.accentSoft,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Text(
-                                '${info.letter} Harfi',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: p.accent,
-                                ),
-                              ),
-                            ),
-                            Text(
-                              info.handCount == 1 ? 'Tek El' : 'Çift El',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w500,
-                                color: p.muted,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-                        // Öncelikli El Pozisyonu Görseli Alanı
-                        Container(
-                          width: double.infinity,
-                          height: 200,
+          ),
+          SafeArea(
+            child: Column(
+              children: [
+                // Üst Bar
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                  child: Row(
+                    children: [
+                      InkWell(
+                        onTap: () => Navigator.of(context).pop(),
+                        borderRadius: BorderRadius.circular(14),
+                        child: Container(
+                          width: 40,
+                          height: 40,
                           decoration: BoxDecoration(
-                            color: p.background,
-                            borderRadius: BorderRadius.circular(20),
+                            color: p.surface,
+                            borderRadius: BorderRadius.circular(14),
                             border: Border.all(color: p.border),
                           ),
-                          child: info.assetPath != null
-                              ? ClipRRect(
-                                  borderRadius: BorderRadius.circular(20),
-                                  child: Image.asset(
-                                    info.assetPath!,
-                                    fit: BoxFit.contain,
-                                  ),
-                                )
-                              : Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Container(
-                                      width: 68,
-                                      height: 68,
-                                      alignment: Alignment.center,
-                                      decoration: BoxDecoration(
-                                        color: p.accentSoft,
-                                        borderRadius: BorderRadius.circular(18),
-                                      ),
-                                      child: Text(
-                                        info.letter,
-                                        style: TextStyle(
-                                          fontSize: 32,
-                                          fontWeight: FontWeight.w700,
-                                          color: p.accent,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 10),
-                                    Text(
-                                      '${info.letter} Harfi — El Pozisyonu Görseli',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                        color: p.text,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      'Referans görsel buraya eklenecek',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: p.muted,
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                          child: Icon(Icons.chevron_left_rounded, color: p.text),
                         ),
-                        const SizedBox(height: 14),
-                        Text(
-                          info.tip,
+                      ),
+                      Expanded(
+                        child: Text(
+                          'Harf Kartları',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            fontSize: 13,
-                            height: 1.45,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.3,
+                            color: p.text,
+                          ),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: p.surface,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: p.border),
+                        ),
+                        child: Text(
+                          '$index / ${LetterInfo.alphabets.length}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
                             color: p.muted,
                           ),
                         ),
-                        const SizedBox(height: 18),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton(
-                                onPressed: () {
-                                  setState(() {
-                                    state.toggleLetterLearned(_selectedLetter);
-                                  });
-                                },
-                                style: OutlinedButton.styleFrom(
-                                  backgroundColor:
-                                      isLearned ? p.accentSoft : p.background,
-                                  foregroundColor:
-                                      isLearned ? p.accent : p.text,
-                                  side: BorderSide(
-                                    color: isLearned ? p.accent : p.border,
+                      ),
+                    ],
+                  ),
+                ),
+
+                // Tam Ekran Hero Sahnesi
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onHorizontalDragEnd: (details) {
+                      final v = details.primaryVelocity ?? 0;
+                      if (v < -250) {
+                        _stepLetter(1);
+                      } else if (v > 250) {
+                        _stepLetter(-1);
+                      }
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 220),
+                        switchInCurve: Curves.easeOutCubic,
+                        switchOutCurve: Curves.easeIn,
+                        child: Container(
+                          key: ValueKey(_selectedLetter),
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(20),
+                          decoration: BoxDecoration(
+                            color: p.surface,
+                            borderRadius: BorderRadius.circular(32),
+                            border: Border.all(color: p.border),
+                            boxShadow: p.cardShadow,
+                          ),
+                          child: Column(
+                            children: [
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.baseline,
+                                    textBaseline: TextBaseline.alphabetic,
+                                    children: [
+                                      Text(
+                                        info.letter,
+                                        style: TextStyle(
+                                          fontSize: 36,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: -1,
+                                          color: p.accent,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        'Harfi',
+                                        style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w600,
+                                          color: p.muted,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 13,
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 6,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: p.accentSoft,
+                                      borderRadius: BorderRadius.circular(99),
+                                    ),
+                                    child: Text(
+                                      info.handCount == 1
+                                          ? 'Tek El'
+                                          : 'Çift El',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: p.accent,
+                                      ),
+                                    ),
                                   ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(16),
+                                ],
+                              ),
+                              const SizedBox(height: 14),
+                              // Büyük El Pozisyonu Görsel Sahnesi
+                              Expanded(
+                                child: Container(
+                                  width: double.infinity,
+                                  decoration: BoxDecoration(
+                                    color: p.background,
+                                    borderRadius: BorderRadius.circular(24),
+                                    border: Border.all(color: p.border),
                                   ),
-                                ),
-                                child: Text(
-                                  isLearned ? '✓ Öğrenildi' : '✓ Öğrendim',
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                                  child: info.assetPath != null
+                                      ? ClipRRect(
+                                          borderRadius:
+                                              BorderRadius.circular(24),
+                                          child: Image.asset(
+                                            info.assetPath!,
+                                            fit: BoxFit.contain,
+                                          ),
+                                        )
+                                      : Column(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          children: [
+                                            Container(
+                                              width: 84,
+                                              height: 84,
+                                              alignment: Alignment.center,
+                                              decoration: BoxDecoration(
+                                                color: p.accentSoft,
+                                                borderRadius:
+                                                    BorderRadius.circular(24),
+                                              ),
+                                              child: Text(
+                                                info.letter,
+                                                style: TextStyle(
+                                                  fontSize: 40,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: p.accent,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(height: 12),
+                                            Text(
+                                              '${info.letter} Harfi — El Pozisyonu',
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w600,
+                                                color: p.text,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              'Referans görsel buraya eklenecek',
+                                              style: TextStyle(
+                                                fontSize: 11.5,
+                                                color: p.muted,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: ElevatedButton(
-                                onPressed: () {
-                                  Navigator.of(context).pop();
-                                  widget.onPracticeLetter(_selectedLetter);
-                                },
-                                style: ElevatedButton.styleFrom(
-                                  elevation: 0,
-                                  backgroundColor: p.accent,
-                                  foregroundColor: p.accentText,
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 13,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                ),
-                                child: const Text(
-                                  '◎ Pratik Yap',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                              const SizedBox(height: 14),
+                              Text(
+                                info.tip,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  height: 1.45,
+                                  color: p.muted,
                                 ),
                               ),
-                            ),
-                          ],
+                              const SizedBox(height: 16),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: OutlinedButton(
+                                      onPressed: () {
+                                        setState(() {
+                                          state.toggleLetterLearned(
+                                            _selectedLetter,
+                                          );
+                                        });
+                                      },
+                                      style: OutlinedButton.styleFrom(
+                                        backgroundColor: isLearned
+                                            ? p.accentSoft
+                                            : p.background,
+                                        foregroundColor:
+                                            isLearned ? p.accent : p.text,
+                                        side: BorderSide(
+                                          color: isLearned
+                                              ? p.accent
+                                              : p.border,
+                                        ),
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 14,
+                                        ),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(18),
+                                        ),
+                                      ),
+                                      child: Text(
+                                        isLearned ? '✓ Öğrenildi' : '✓ Öğrendim',
+                                        style: const TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: ElevatedButton(
+                                      onPressed: () {
+                                        Navigator.of(context).pop();
+                                        widget.onPracticeLetter(_selectedLetter);
+                                      },
+                                      style: ElevatedButton.styleFrom(
+                                        elevation: 0,
+                                        backgroundColor: p.accent,
+                                        foregroundColor: p.accentText,
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 14,
+                                        ),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(18),
+                                        ),
+                                      ),
+                                      child: const Text(
+                                        '◎ Pratik Yap',
+                                        style: TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
-                      ],
-                    ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ),
-            // Alt kaydırma çubuksuz 23 harf şeridi
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Harf Seç',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      color: p.muted,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    height: 44,
+
+                // Alt Harf Şeridi
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
+                  child: SizedBox(
+                    height: 46,
                     child: ScrollConfiguration(
                       behavior: ScrollConfiguration.of(context)
                           .copyWith(scrollbars: false),
@@ -351,29 +392,31 @@ class _LetterCardsScreenState extends State<LetterCardsScreen> {
                           final learned = state.isLearned(ch);
                           return InkWell(
                             onTap: () => _selectLetter(ch),
-                            borderRadius: BorderRadius.circular(12),
-                            child: Container(
-                              width: 42,
-                              height: 42,
+                            borderRadius: BorderRadius.circular(14),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 180),
+                              width: 44,
+                              height: 44,
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
                                 color: active
-                                    ? p.surface
+                                    ? p.accent
                                     : (learned ? p.accentSoft : p.surface),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: active ? p.accent : p.border,
-                                  width: active ? 2 : 1,
-                                ),
+                                borderRadius: BorderRadius.circular(14),
+                                border: active
+                                    ? null
+                                    : Border.all(color: p.border),
                               ),
                               child: Text(
                                 ch,
                                 style: TextStyle(
-                                  fontSize: 13,
+                                  fontSize: 14,
                                   fontWeight: active || learned
                                       ? FontWeight.w700
                                       : FontWeight.w500,
-                                  color: active || learned ? p.accent : p.text,
+                                  color: active
+                                      ? p.accentText
+                                      : (learned ? p.accent : p.text),
                                 ),
                               ),
                             ),
@@ -382,11 +425,11 @@ class _LetterCardsScreenState extends State<LetterCardsScreen> {
                       ),
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

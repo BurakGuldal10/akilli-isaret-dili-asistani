@@ -4,7 +4,7 @@ import '../providers/app_state.dart';
 import 'completed_letters_screen.dart';
 import 'letter_cards_screen.dart';
 
-/// Ana Sayfa (Home): Modern ambient derinlik, dairesel ilerleme kartı ve sade eylemler
+/// Ana Sayfa: Modern Asimetrik Bento Grid Düzeni
 class HomeScreen extends StatelessWidget {
   final VoidCallback onOpenPractice;
   final VoidCallback onOpenSettings;
@@ -27,13 +27,12 @@ class HomeScreen extends StatelessWidget {
 
         return Stack(
           children: [
-            // Üstte hafif ambient ışıltı
             Positioned.fill(
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: RadialGradient(
-                    center: const Alignment(0.65, -0.75),
-                    radius: 0.95,
+                    center: const Alignment(0.75, -0.8),
+                    radius: 0.9,
                     colors: [p.glow, Colors.transparent],
                   ),
                 ),
@@ -46,57 +45,77 @@ class HomeScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildHeader(state, p),
+                    _buildTopBar(state, p),
                     const SizedBox(height: 22),
-                    _buildProgressCard(context, state, p),
-                    const SizedBox(height: 16),
-                    _buildHeroActionCard(
-                      p: p,
-                      eyebrow: 'Adım Adım',
-                      title: 'Harf Kartları',
-                      subtitle: '23 harflik TİD rehberini keşfet',
-                      icon: Icons.style_outlined,
-                      onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => LetterCardsScreen(
-                              onPracticeLetter: (letter) {
-                                state.setActiveLetter(letter);
-                                onOpenPractice();
-                              },
-                            ),
+                    // BENTO 1: BÜYÜK İLERLEME KARTI
+                    _buildProgressBento(context, state, p),
+                    const SizedBox(height: 14),
+                    // BENTO 2: YAN YANA 2 BÜYÜK KART (ÖĞREN & CANLI AI PRATİK)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildBentoCardsAction(
+                            p: p,
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => LetterCardsScreen(
+                                    onPracticeLetter: (letter) {
+                                      state.setActiveLetter(letter);
+                                      onOpenPractice();
+                                    },
+                                  ),
+                                ),
+                              );
+                            },
                           ),
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    _buildSecondaryCard(
-                      p: p,
-                      eyebrow: 'Canlı Tanıma',
-                      title: 'Kamerayla Pratik',
-                      subtitle: 'İşaretlerini gerçek zamanlı test et',
-                      icon: Icons.camera_alt_outlined,
-                      onTap: onOpenPractice,
-                    ),
-                    const SizedBox(height: 16),
-                    _buildContinueCard(
-                      p: p,
-                      letter: nextLetter,
-                      handLabel: nextInfo.handCount == 1 ? 'Tek el' : 'Çift el',
-                      onTap: () {
-                        state.setActiveLetter(nextLetter);
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => LetterCardsScreen(
-                              initialLetter: nextLetter,
-                              onPracticeLetter: (letter) {
-                                state.setActiveLetter(letter);
-                                onOpenPractice();
-                              },
-                            ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _buildBentoCameraAction(
+                            p: p,
+                            onTap: onOpenPractice,
                           ),
-                        );
-                      },
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    // BENTO 3: ALT İKİLİ (KALDIĞIN YER & TAMAMLANANLAR)
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 6,
+                          child: _buildContinueBento(
+                            p: p,
+                            letter: nextLetter,
+                            handLabel:
+                                nextInfo.handCount == 1 ? 'Tek el' : 'Çift el',
+                            onTap: () {
+                              state.setActiveLetter(nextLetter);
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => LetterCardsScreen(
+                                    initialLetter: nextLetter,
+                                    onPracticeLetter: (letter) {
+                                      state.setActiveLetter(letter);
+                                      onOpenPractice();
+                                    },
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          flex: 4,
+                          child: _buildCompletedMiniBento(
+                            context: context,
+                            state: state,
+                            p: p,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -108,7 +127,7 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildHeader(AppState state, AppPalette p) {
+  Widget _buildTopBar(AppState state, AppPalette p) {
     final initials = state.userName.isNotEmpty
         ? state.userName.substring(0, 1).toUpperCase()
         : 'K';
@@ -116,182 +135,141 @@ class HomeScreen extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Row(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 44,
-              height: 44,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: p.accentSoft,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: p.accent.withValues(alpha: 0.2),
-                  width: 1.5,
-                ),
-              ),
-              child: Text(
-                initials,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: p.accent,
-                ),
+            Text(
+              'Merhaba, ${state.userName}',
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.7,
+                color: p.text,
               ),
             ),
-            const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Hoş geldin,',
-                  style: TextStyle(fontSize: 12, color: p.muted),
-                ),
-                Text(
-                  state.userName,
-                  style: TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.4,
-                    color: p.text,
-                  ),
-                ),
-              ],
+            const SizedBox(height: 2),
+            Text(
+              'Bugün hangi harfi pratik yapalım?',
+              style: TextStyle(fontSize: 13, color: p.muted),
             ),
           ],
         ),
         InkWell(
           onTap: onOpenSettings,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(99),
           child: Container(
-            width: 42,
-            height: 42,
+            width: 44,
+            height: 44,
+            alignment: Alignment.center,
             decoration: BoxDecoration(
               color: p.surface,
-              borderRadius: BorderRadius.circular(14),
+              shape: BoxShape.circle,
               border: Border.all(color: p.border),
               boxShadow: p.cardShadow,
             ),
-            child: Icon(Icons.tune_rounded, size: 20, color: p.text),
+            child: Text(
+              initials,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: p.accent,
+              ),
+            ),
           ),
         ),
       ],
     );
   }
 
-  Widget _buildProgressCard(
+  Widget _buildProgressBento(
     BuildContext context,
     AppState state,
     AppPalette p,
   ) {
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: p.surface,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(28),
         border: Border.all(color: p.border),
         boxShadow: p.cardShadow,
       ),
-      child: Row(
+      child: Column(
         children: [
-          SizedBox(
-            width: 68,
-            height: 68,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                SizedBox(
-                  width: 68,
-                  height: 68,
-                  child: CircularProgressIndicator(
-                    value: state.progressRatio,
-                    strokeWidth: 6.5,
-                    backgroundColor: p.surfaceAlt,
-                    valueColor: AlwaysStoppedAnimation<Color>(p.accent),
-                    strokeCap: StrokeCap.round,
-                  ),
-                ),
-                Text(
-                  '%${state.progressPercent}',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.3,
-                    color: p.accent,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 18),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'GENEL İLERLEME',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.8,
-                    color: p.muted,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  '${state.learnedCount} / ${state.totalLetters} Harf',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.3,
-                    color: p.text,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Divider(height: 1, color: p.border),
-                const SizedBox(height: 9),
-                InkWell(
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => CompletedLettersScreen(
-                          onReviewLetter: (letter) {
-                            state.setActiveLetter(letter);
-                            onOpenPractice();
-                          },
-                        ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: p.accentSoft,
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    child: Text(
+                      'ÖĞRENME DURUMU',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.8,
+                        color: p.accent,
                       ),
-                    );
-                  },
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
                     children: [
                       Text(
-                        'Tamamlananlar',
-                        style: TextStyle(fontSize: 12, color: p.muted),
+                        '%${state.progressPercent}',
+                        style: TextStyle(
+                          fontSize: 38,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -1.5,
+                          color: p.text,
+                        ),
                       ),
-                      Row(
-                        children: [
-                          Text(
-                            'İncele',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: p.accent,
-                            ),
-                          ),
-                          const SizedBox(width: 2),
-                          Icon(
-                            Icons.arrow_forward_ios_rounded,
-                            size: 11,
-                            color: p.accent,
-                          ),
-                        ],
+                      const SizedBox(width: 8),
+                      Text(
+                        '${state.learnedCount} / ${state.totalLetters} harf',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: p.muted,
+                        ),
                       ),
                     ],
                   ),
+                ],
+              ),
+              SizedBox(
+                width: 56,
+                height: 56,
+                child: CircularProgressIndicator(
+                  value: state.progressRatio,
+                  strokeWidth: 7,
+                  backgroundColor: p.surfaceAlt,
+                  valueColor: AlwaysStoppedAnimation<Color>(p.accent),
+                  strokeCap: StrokeCap.round,
                 ),
-              ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: LinearProgressIndicator(
+              value: state.progressRatio,
+              minHeight: 8,
+              backgroundColor: p.surfaceAlt,
+              valueColor: AlwaysStoppedAnimation<Color>(p.accent),
             ),
           ),
         ],
@@ -299,29 +277,26 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildHeroActionCard({
+  Widget _buildBentoCardsAction({
     required AppPalette p,
-    required String eyebrow,
-    required String title,
-    required String subtitle,
-    required IconData icon,
     required VoidCallback onTap,
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(28),
       child: Container(
-        padding: const EdgeInsets.all(20),
+        height: 176,
+        padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
               p.accent,
-              Color.lerp(p.accent, Colors.black, 0.14) ?? p.accent,
+              Color.lerp(p.accent, Colors.black, 0.18) ?? p.accent,
             ],
           ),
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(28),
           boxShadow: [
             BoxShadow(
               color: p.accent.withValues(alpha: 0.28),
@@ -330,52 +305,55 @@ class HomeScreen extends StatelessWidget {
             ),
           ],
         ),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    eyebrow.toUpperCase(),
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.8,
-                      color: p.accentText.withValues(alpha: 0.8),
-                    ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(14),
                   ),
-                  const SizedBox(height: 5),
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.3,
-                      color: p.accentText,
-                    ),
+                  child: Icon(
+                    Icons.style_rounded,
+                    color: p.accentText,
+                    size: 20,
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: p.accentText.withValues(alpha: 0.85),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+                Icon(
+                  Icons.arrow_outward_rounded,
+                  color: p.accentText.withValues(alpha: 0.8),
+                  size: 18,
+                ),
+              ],
             ),
-            const SizedBox(width: 12),
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.18),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Icon(icon, color: p.accentText, size: 23),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Harf\nKartları',
+                  style: TextStyle(
+                    fontSize: 19,
+                    height: 1.15,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.4,
+                    color: p.accentText,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '23 harfi keşfet',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: p.accentText.withValues(alpha: 0.82),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -383,68 +361,87 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildSecondaryCard({
+  Widget _buildBentoCameraAction({
     required AppPalette p,
-    required String eyebrow,
-    required String title,
-    required String subtitle,
-    required IconData icon,
     required VoidCallback onTap,
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(28),
       child: Container(
-        padding: const EdgeInsets.all(20),
+        height: 176,
+        padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: p.surface,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: p.border),
+          color: const Color(0xFF151C19),
+          borderRadius: BorderRadius.circular(28),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
           boxShadow: p.cardShadow,
         ),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    eyebrow.toUpperCase(),
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.8,
-                      color: p.muted,
-                    ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 4,
                   ),
-                  const SizedBox(height: 5),
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.3,
-                      color: p.text,
-                    ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF5EEAD4).withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(99),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: TextStyle(fontSize: 12.5, color: p.muted),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.auto_awesome,
+                        size: 11,
+                        color: Color(0xFF5EEAD4),
+                      ),
+                      SizedBox(width: 4),
+                      Text(
+                        'AI',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF5EEAD4),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+                Icon(
+                  Icons.arrow_outward_rounded,
+                  color: Colors.white.withValues(alpha: 0.6),
+                  size: 18,
+                ),
+              ],
             ),
-            const SizedBox(width: 12),
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: p.accentSoft,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Icon(icon, color: p.accent, size: 23),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Kamera\nPratiği',
+                  style: TextStyle(
+                    fontSize: 19,
+                    height: 1.15,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.4,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Canlı AI tanıma',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: Colors.white.withValues(alpha: 0.65),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -452,7 +449,7 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildContinueCard({
+  Widget _buildContinueBento({
     required AppPalette p,
     required String letter,
     required String handLabel,
@@ -460,55 +457,121 @@ class HomeScreen extends StatelessWidget {
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(24),
       child: Container(
-        padding: const EdgeInsets.all(15),
+        height: 106,
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: p.surface,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(24),
           border: Border.all(color: p.border),
           boxShadow: p.cardShadow,
         ),
         child: Row(
           children: [
             Container(
-              width: 42,
-              height: 42,
+              width: 52,
+              height: 52,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: p.accentSoft,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(18),
               ),
               child: Text(
                 letter,
                 style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
                   color: p.accent,
                 ),
               ),
             ),
-            const SizedBox(width: 13),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Kaldığın Yerden Devam Et',
+                    'Sıradaki',
+                    style: TextStyle(fontSize: 11, color: p.muted),
+                  ),
+                  Text(
+                    '$letter Harfi',
                     style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
                       color: p.text,
                     ),
                   ),
                   Text(
-                    'Sıradaki: $letter Harfi ($handLabel)',
-                    style: TextStyle(fontSize: 11.5, color: p.muted),
+                    handLabel,
+                    style: TextStyle(fontSize: 11, color: p.accent),
                   ),
                 ],
               ),
             ),
-            Icon(Icons.arrow_forward_ios_rounded, color: p.accent, size: 15),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCompletedMiniBento({
+    required BuildContext context,
+    required AppState state,
+    required AppPalette p,
+  }) {
+    return InkWell(
+      onTap: () {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => CompletedLettersScreen(
+              onReviewLetter: (letter) {
+                state.setActiveLetter(letter);
+                onOpenPractice();
+              },
+            ),
+          ),
+        );
+      },
+      borderRadius: BorderRadius.circular(24),
+      child: Container(
+        height: 106,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: p.surface,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: p.border),
+          boxShadow: p.cardShadow,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Bitenler',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: p.muted,
+                  ),
+                ),
+                Icon(Icons.chevron_right_rounded, size: 16, color: p.muted),
+              ],
+            ),
+            Text(
+              '${state.learnedCount}',
+              style: TextStyle(
+                fontSize: 28,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -1,
+                color: p.accent,
+              ),
+            ),
           ],
         ),
       ),

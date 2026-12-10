@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../providers/app_state.dart';
 
-/// Tamamlanan Harfler (Seçenek 3): Tamamlanan/23 özeti, ortalama doğruluk ve Tekrar Et listesi
+/// Tamamlanan Harfler: Üst özet bandı + 2 sütunlu Bento doğruluk ızgarası
 class CompletedLettersScreen extends StatelessWidget {
   final ValueChanged<String> onReviewLetter;
 
@@ -27,16 +27,16 @@ class CompletedLettersScreen extends StatelessWidget {
                 children: [
                   InkWell(
                     onTap: () => Navigator.of(context).pop(),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(14),
                     child: Container(
-                      width: 36,
-                      height: 36,
+                      width: 40,
+                      height: 40,
                       decoration: BoxDecoration(
                         color: p.surface,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(14),
                         border: Border.all(color: p.border),
                       ),
-                      child: Icon(Icons.chevron_left, color: p.text),
+                      child: Icon(Icons.chevron_left_rounded, color: p.text),
                     ),
                   ),
                   Expanded(
@@ -44,95 +44,119 @@ class CompletedLettersScreen extends StatelessWidget {
                       'Tamamlananlar',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 16,
+                        fontSize: 17,
                         fontWeight: FontWeight.w700,
+                        letterSpacing: -0.3,
                         color: p.text,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 36),
+                  const SizedBox(width: 40),
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
+
+            // Üst Hero İstatistik Bandı
+            Container(
+              margin: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    p.accent,
+                    Color.lerp(p.accent, Colors.black, 0.16) ?? p.accent,
+                  ],
+                ),
+                borderRadius: BorderRadius.circular(26),
+                boxShadow: [
+                  BoxShadow(
+                    color: p.accent.withValues(alpha: 0.25),
+                    blurRadius: 18,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
+              ),
               child: Row(
                 children: [
                   Expanded(
-                    child: Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: p.surface,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: p.border),
-                        boxShadow: p.cardShadow,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Tamamlanan',
-                            style: TextStyle(fontSize: 11, color: p.muted),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'TAMAMLANAN',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.8,
+                            color: p.accentText.withValues(alpha: 0.78),
                           ),
-                          const SizedBox(height: 4),
-                          RichText(
-                            text: TextSpan(
-                              children: [
-                                TextSpan(
-                                  text: '${state.learnedCount} ',
-                                  style: TextStyle(
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.w700,
-                                    color: p.accent,
-                                  ),
-                                ),
-                                TextSpan(
-                                  text: '/ ${state.totalLetters}',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    color: p.muted,
-                                  ),
-                                ),
-                              ],
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: [
+                            Text(
+                              '${state.learnedCount}',
+                              style: TextStyle(
+                                fontSize: 34,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -1,
+                                color: p.accentText,
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
+                            Text(
+                              ' / ${state.totalLetters}',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: p.accentText.withValues(alpha: 0.75),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  Container(
+                    width: 1,
+                    height: 44,
+                    color: p.accentText.withValues(alpha: 0.2),
+                  ),
+                  const SizedBox(width: 20),
                   Expanded(
-                    child: Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: p.surface,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: p.border),
-                        boxShadow: p.cardShadow,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Ort. Doğruluk',
-                            style: TextStyle(fontSize: 11, color: p.muted),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'ORT. DOĞRULUK',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.8,
+                            color: p.accentText.withValues(alpha: 0.78),
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '%${state.averageAccuracy}',
-                            style: TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w700,
-                              color: p.accent,
-                            ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '%${state.averageAccuracy}',
+                          style: TextStyle(
+                            fontSize: 34,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -1,
+                            color: p.accentText,
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
             ),
+
+            // 2 Sütunlu Bento Izgarası
             Expanded(
               child: learned.isEmpty
                   ? Center(
@@ -142,91 +166,91 @@ class CompletedLettersScreen extends StatelessWidget {
                         style: TextStyle(fontSize: 13, color: p.muted),
                       ),
                     )
-                  : ListView.separated(
+                  : GridView.builder(
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        mainAxisSpacing: 12,
+                        crossAxisSpacing: 12,
+                        childAspectRatio: 1.25,
+                      ),
                       itemCount: learned.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 10),
                       itemBuilder: (context, index) {
                         final ch = learned[index];
                         final acc = state.accuracyFor(ch);
-                        return Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 12,
-                          ),
-                          decoration: BoxDecoration(
-                            color: p.surface,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: p.border),
-                            boxShadow: p.cardShadow,
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 40,
-                                height: 40,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: p.accentSoft,
-                                  borderRadius: BorderRadius.circular(12),
+                        return InkWell(
+                          onTap: () {
+                            Navigator.of(context).pop();
+                            onReviewLetter(ch);
+                          },
+                          borderRadius: BorderRadius.circular(24),
+                          child: Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: p.surface,
+                              borderRadius: BorderRadius.circular(24),
+                              border: Border.all(color: p.border),
+                              boxShadow: p.cardShadow,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 9,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: p.accentSoft,
+                                        borderRadius: BorderRadius.circular(99),
+                                      ),
+                                      child: Text(
+                                        '%$acc',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: p.accent,
+                                        ),
+                                      ),
+                                    ),
+                                    Icon(
+                                      Icons.replay_rounded,
+                                      size: 16,
+                                      color: p.muted,
+                                    ),
+                                  ],
                                 ),
-                                child: Text(
-                                  ch,
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
-                                    color: p.accent,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                Row(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.baseline,
+                                  textBaseline: TextBaseline.alphabetic,
                                   children: [
                                     Text(
-                                      '$ch Harfi',
+                                      ch,
                                       style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
+                                        fontSize: 32,
+                                        fontWeight: FontWeight.w800,
                                         color: p.text,
                                       ),
                                     ),
+                                    const SizedBox(width: 6),
                                     Text(
-                                      'Doğruluk: %$acc',
+                                      'Harfi',
                                       style: TextStyle(
-                                        fontSize: 11,
+                                        fontSize: 12,
                                         color: p.muted,
                                       ),
                                     ),
                                   ],
                                 ),
-                              ),
-                              OutlinedButton(
-                                onPressed: () {
-                                  Navigator.of(context).pop();
-                                  onReviewLetter(ch);
-                                },
-                                style: OutlinedButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 6,
-                                  ),
-                                  minimumSize: Size.zero,
-                                  side: BorderSide(color: p.border),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                ),
-                                child: Text(
-                                  'Tekrar Et',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: p.muted,
-                                  ),
-                                ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         );
                       },
