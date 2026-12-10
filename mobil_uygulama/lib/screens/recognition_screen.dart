@@ -9,6 +9,7 @@ import '../models/letter_info.dart';
 import '../providers/app_state.dart';
 import '../services/image_converter.dart';
 import '../services/onnx_inference_service.dart';
+import '../services/temp_file_cleaner.dart';
 import '../widgets/camera_permission_dialog.dart';
 
 /// Canlı Pratik (Kamera) Ekranı: Kullanıcı el fotoğrafı çeker, cihaz içi ONNX modeli tahmin üretir
@@ -37,6 +38,10 @@ class _RecognitionScreenState extends State<RecognitionScreen>
   bool _isPredicting = false;
   PredictionResult? _latestPrediction;
   String? _predictionError;
+
+  int _selectedDelaySeconds = 3;
+  int? _countdownRemaining;
+  Timer? _countdownTimer;
 
   @override
   void initState() {
@@ -91,6 +96,7 @@ class _RecognitionScreenState extends State<RecognitionScreen>
   }
 
   Future<void> _disposeController() async {
+    _cancelCountdown(notify: false);
     _isPredicting = false;
     final controller = _controller;
     _controller = null;
@@ -238,7 +244,12 @@ class _RecognitionScreenState extends State<RecognitionScreen>
       }
 
       final photo = await controller.takePicture();
-      final bytes = await photo.readAsBytes();
+      final Uint8List bytes;
+      try {
+        bytes = await photo.readAsBytes();
+      } finally {
+        unawaited(deleteTempFile(photo.path));
+      }
 
       final params = {
         'bytes': bytes,
@@ -297,12 +308,64 @@ class _RecognitionScreenState extends State<RecognitionScreen>
     }
   }
 
+  void _cancelCountdown({bool notify = true}) {
+    _countdownTimer?.cancel();
+    _countdownTimer = null;
+    if (notify && mounted) {
+      setState(() {
+        _countdownRemaining = null;
+      });
+    } else {
+      _countdownRemaining = null;
+    }
+  }
+
+  void _onCapturePressed() {
+    if (_isPredicting) return;
+    if (_countdownRemaining != null) {
+      _cancelCountdown();
+      return;
+    }
+
+    if (_selectedDelaySeconds == 0) {
+      _captureAndPredict();
+      return;
+    }
+
+    setState(() {
+      _predictionError = null;
+      _countdownRemaining = _selectedDelaySeconds;
+    });
+
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      final current = _countdownRemaining ?? 0;
+      if (current <= 1) {
+        timer.cancel();
+        _countdownTimer = null;
+        setState(() {
+          _countdownRemaining = null;
+        });
+        _captureAndPredict();
+      } else {
+        setState(() {
+          _countdownRemaining = current - 1;
+        });
+      }
+    });
+  }
+
   void _stepLetter(int delta) {
+    _cancelCountdown(notify: false);
     final state = AppState.instance;
     const list = LetterInfo.alphabets;
     final idx = list.indexOf(state.activeLetter);
     final nextIdx = (idx + delta) % list.length;
-    state.setActiveLetter(list[nextIdx < 0 ? list.length - 1 : nextIdx]);
+    final nextLetter = list[nextIdx < 0 ? list.length - 1 : nextIdx];
+    state.setActiveLetter(nextLetter);
     setState(() {
       _latestPrediction = null;
       _predictionError = null;
@@ -601,45 +664,73 @@ class _RecognitionScreenState extends State<RecognitionScreen>
                       ),
                     ),
 
-                    // Fotoğraf Çek & Tahmin Et Butonu
+                    // Zamanlayıcı Seçici + Fotoğraf Çek Butonu
                     if (isPreviewReady && _cameraError == null)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                        child: SizedBox(
-                          width: double.infinity,
-                          height: 48,
-                          child: FilledButton.icon(
-                            onPressed:
-                                _isPredicting ? null : _captureAndPredict,
-                            style: FilledButton.styleFrom(
-                              backgroundColor: p.accent,
-                              foregroundColor: Colors.white,
-                              disabledBackgroundColor:
-                                  p.accent.withValues(alpha: 0.5),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
+                        child: Column(
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                _delayChip(0, 'Anlık', p),
+                                const SizedBox(width: 8),
+                                _delayChip(3, '3 sn', p),
+                                const SizedBox(width: 8),
+                                _delayChip(5, '5 sn', p),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            SizedBox(
+                              width: double.infinity,
+                              height: 48,
+                              child: FilledButton.icon(
+                                onPressed:
+                                    _isPredicting ? null : _onCapturePressed,
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: _countdownRemaining != null
+                                      ? Colors.redAccent.shade200
+                                      : p.accent,
+                                  foregroundColor: Colors.white,
+                                  disabledBackgroundColor:
+                                      p.accent.withValues(alpha: 0.5),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                ),
+                                icon: _isPredicting
+                                    ? const SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Colors.white,
+                                        ),
+                                      )
+                                    : Icon(
+                                        _countdownRemaining != null
+                                            ? Icons.close
+                                            : (_selectedDelaySeconds > 0
+                                                ? Icons.timer_outlined
+                                                : Icons.camera_alt_outlined),
+                                        size: 20,
+                                      ),
+                                label: Text(
+                                  _isPredicting
+                                      ? 'Analiz ediliyor...'
+                                      : _countdownRemaining != null
+                                          ? 'İptal Et ($_countdownRemaining sn)'
+                                          : _selectedDelaySeconds > 0
+                                              ? '$_selectedDelaySeconds sn Sonra Otomatik Çek'
+                                              : 'Fotoğraf Çek ve Değerlendir',
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                               ),
                             ),
-                            icon: _isPredicting
-                                ? const SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : const Icon(Icons.camera_alt_outlined, size: 20),
-                            label: Text(
-                              _isPredicting
-                                  ? 'Analiz ediliyor...'
-                                  : 'Fotoğraf Çek ve Tahmin Et',
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
+                          ],
                         ),
                       ),
 
@@ -825,6 +916,26 @@ class _RecognitionScreenState extends State<RecognitionScreen>
         ],
       );
     }
+    if (isPreviewReady && _countdownRemaining != null) {
+      return Container(
+        width: 88,
+        height: 88,
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.58),
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white.withValues(alpha: 0.7), width: 2),
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          '$_countdownRemaining',
+          style: const TextStyle(
+            fontSize: 40,
+            fontWeight: FontWeight.w800,
+            color: Colors.white,
+          ),
+        ),
+      );
+    }
     if (isPreviewReady && (isMatched || isWrong)) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
@@ -844,6 +955,38 @@ class _RecognitionScreenState extends State<RecognitionScreen>
       );
     }
     return const SizedBox.shrink();
+  }
+
+  Widget _delayChip(int seconds, String label, AppPalette p) {
+    final selected = _selectedDelaySeconds == seconds;
+    return InkWell(
+      onTap: (_countdownRemaining != null || _isPredicting)
+          ? null
+          : () => setState(() => _selectedDelaySeconds = seconds),
+      borderRadius: BorderRadius.circular(99),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        decoration: BoxDecoration(
+          color: selected
+              ? p.accent
+              : Colors.black.withValues(alpha: 0.42),
+          borderRadius: BorderRadius.circular(99),
+          border: Border.all(
+            color: selected
+                ? p.accent
+                : Colors.white.withValues(alpha: 0.35),
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: Colors.white.withValues(alpha: selected ? 1.0 : 0.85),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _circleAction({
