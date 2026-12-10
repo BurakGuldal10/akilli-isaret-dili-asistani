@@ -1,30 +1,74 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Ayarlar ekranından seçilebilen vurgu rengi seçenekleri
+/// Ayarlar ekranından seçilebilen canlı, cafcaflı vurgu paletleri
 enum AppAccent {
-  sage('Adaçayı', Color(0xFF2E6F5E), Color(0xFFE6F0EC), Color(0xFF5EEAD4), Color(0xFF163834)),
-  indigo('İndigo', Color(0xFF3B5BDB), Color(0xFFEDF2FF), Color(0xFF818CF8), Color(0xFF1E2448)),
-  terracotta('Toprak', Color(0xFFC05621), Color(0xFFFDECE3), Color(0xFFF6AD55), Color(0xFF3B2514)),
-  plum('Mürdüm', Color(0xFF6B46C1), Color(0xFFF3EBFF), Color(0xFFB794F4), Color(0xFF2A1D45)),
-  slate('Taş Gri', Color(0xFF475569), Color(0xFFE2E8F0), Color(0xFF94A3B8), Color(0xFF1E293B));
+  cosmic(
+    'Kozmik AI',
+    Color(0xFF7C3AED),
+    Color(0xFF06B6D4),
+    Color(0xFFEDE9FE),
+    Color(0xFFA78BFA),
+    Color(0xFF22D3EE),
+    Color(0xFF231942),
+  ),
+  sunset(
+    'Gün Batımı',
+    Color(0xFFFF4757),
+    Color(0xFFFF9F1A),
+    Color(0xFFFFE4E6),
+    Color(0xFFFF6B81),
+    Color(0xFFFFBE76),
+    Color(0xFF3B151E),
+  ),
+  ocean(
+    'Okyanus',
+    Color(0xFF00B894),
+    Color(0xFF0984E3),
+    Color(0xFFD1FAE5),
+    Color(0xFF2ED573),
+    Color(0xFF38BDF8),
+    Color(0xFF0F2E2C),
+  ),
+  neon(
+    'Neon Fuşya',
+    Color(0xFF4F46E5),
+    Color(0xFFEC4899),
+    Color(0xFFFCE7F3),
+    Color(0xFF818CF8),
+    Color(0xFFF472B6),
+    Color(0xFF2B1638),
+  ),
+  aurora(
+    'Aurora',
+    Color(0xFF0EA5E9),
+    Color(0xFF10B981),
+    Color(0xFFE0F2FE),
+    Color(0xFF38BDF8),
+    Color(0xFF34D399),
+    Color(0xFF0F293A),
+  );
 
   final String label;
   final Color light;
+  final Color lightSecondary;
   final Color lightSoft;
   final Color dark;
+  final Color darkSecondary;
   final Color darkSoft;
 
   const AppAccent(
     this.label,
     this.light,
+    this.lightSecondary,
     this.lightSoft,
     this.dark,
+    this.darkSecondary,
     this.darkSoft,
   );
 }
 
-/// Uygulamanın sade ve göz yormayan açık/koyu tema paleti
+/// Uygulamanın canlı gradyan destekli açık/koyu tema paleti
 class AppPalette {
   final Color background;
   final Color surface;
@@ -33,12 +77,14 @@ class AppPalette {
   final Color text;
   final Color muted;
   final Color accent;
+  final Color accentSecondary;
   final Color accentSoft;
   final Color accentText;
   final Color danger;
   final Color dangerSoft;
   final Color cameraBg;
   final Color glow;
+  final Color glowSecondary;
 
   const AppPalette({
     required this.background,
@@ -48,18 +94,26 @@ class AppPalette {
     required this.text,
     required this.muted,
     required this.accent,
+    required this.accentSecondary,
     required this.accentSoft,
     required this.accentText,
     required this.danger,
     required this.dangerSoft,
     required this.cameraBg,
     required this.glow,
+    required this.glowSecondary,
   });
+
+  LinearGradient get primaryGradient => LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [accent, accentSecondary],
+      );
 
   List<BoxShadow> get cardShadow => [
         BoxShadow(
-          color: Colors.black.withValues(alpha: 0.045),
-          blurRadius: 20,
+          color: accent.withValues(alpha: 0.10),
+          blurRadius: 22,
           offset: const Offset(0, 8),
         ),
       ];
@@ -67,35 +121,39 @@ class AppPalette {
   factory AppPalette.of({required bool isDark, required AppAccent accent}) {
     if (isDark) {
       return AppPalette(
-        background: const Color(0xFF0E1215),
-        surface: const Color(0xFF171D22),
-        surfaceAlt: const Color(0xFF222A31),
-        border: const Color(0xFF28323B),
-        text: const Color(0xFFF1F5F9),
+        background: const Color(0xFF0B0E17),
+        surface: const Color(0xFF141928),
+        surfaceAlt: const Color(0xFF1E2538),
+        border: const Color(0xFF283149),
+        text: const Color(0xFFF8FAFC),
         muted: const Color(0xFF94A3B8),
         accent: accent.dark,
+        accentSecondary: accent.darkSecondary,
         accentSoft: accent.darkSoft,
-        accentText: const Color(0xFF0B0F12),
-        danger: const Color(0xFFF87171),
-        dangerSoft: const Color(0xFF3B1B1B),
-        cameraBg: const Color(0xFF090C0E),
-        glow: accent.dark.withValues(alpha: 0.16),
+        accentText: const Color(0xFF090D16),
+        danger: const Color(0xFFFF6B81),
+        dangerSoft: const Color(0xFF3B1722),
+        cameraBg: const Color(0xFF070A12),
+        glow: accent.dark.withValues(alpha: 0.25),
+        glowSecondary: accent.darkSecondary.withValues(alpha: 0.20),
       );
     }
     return AppPalette(
-      background: const Color(0xFFF6F5F0),
+      background: const Color(0xFFF4F6FB),
       surface: const Color(0xFFFFFFFF),
-      surfaceAlt: const Color(0xFFEDEAE2),
-      border: const Color(0xFFE7E3DA),
-      text: const Color(0xFF171C19),
-      muted: const Color(0xFF66706A),
+      surfaceAlt: const Color(0xFFE9EDF7),
+      border: const Color(0xFFE0E6F3),
+      text: const Color(0xFF111827),
+      muted: const Color(0xFF64748B),
       accent: accent.light,
+      accentSecondary: accent.lightSecondary,
       accentSoft: accent.lightSoft,
       accentText: const Color(0xFFFFFFFF),
-      danger: const Color(0xFFC94A4A),
-      dangerSoft: const Color(0xFFFDECEC),
-      cameraBg: const Color(0xFF151C19),
-      glow: accent.light.withValues(alpha: 0.13),
+      danger: const Color(0xFFE11D48),
+      dangerSoft: const Color(0xFFFFE4E6),
+      cameraBg: const Color(0xFF0B0F1A),
+      glow: accent.light.withValues(alpha: 0.18),
+      glowSecondary: accent.lightSecondary.withValues(alpha: 0.16),
     );
   }
 }
@@ -115,8 +173,8 @@ class AppTheme {
         brightness: isDark ? Brightness.dark : Brightness.light,
         primary: palette.accent,
         onPrimary: palette.accentText,
-        secondary: palette.accentSoft,
-        onSecondary: palette.accent,
+        secondary: palette.accentSecondary,
+        onSecondary: Colors.white,
         error: palette.danger,
         onError: Colors.white,
         surface: palette.surface,

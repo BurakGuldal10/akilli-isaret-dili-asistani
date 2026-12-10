@@ -7,9 +7,9 @@ class AppState extends ChangeNotifier {
   static final AppState instance = AppState._internal();
   AppState._internal();
 
-  // Tema & Görünüm (Varsayılan: Açık Tema + Adaçayı)
+  // Tema & Görünüm (Varsayılan: Açık Tema + Canlı Kozmik AI)
   bool _isDarkMode = false;
-  AppAccent _accent = AppAccent.sage;
+  AppAccent _accent = AppAccent.cosmic;
 
   // Oturum Durumu
   bool _isLoggedIn = false;

@@ -64,12 +64,14 @@ class _LoginScreenState extends State<LoginScreen>
               children: [
                 DecoratedBox(
                   decoration: BoxDecoration(
-                    gradient: RadialGradient(
-                      center: const Alignment(0, 0.1),
-                      radius: 0.95,
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
                       colors: [
-                        state.accent.light.withValues(alpha: 0.35),
-                        const Color(0xFF101614),
+                        state.accent.light,
+                        Color.lerp(state.accent.light, state.accent.lightSecondary, 0.55) ??
+                            state.accent.lightSecondary,
+                        const Color(0xFF0F1326),
                       ],
                     ),
                   ),

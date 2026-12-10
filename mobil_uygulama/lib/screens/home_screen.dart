@@ -27,13 +27,25 @@ class HomeScreen extends StatelessWidget {
 
         return Stack(
           children: [
+            // Çift taraflı canlı ambient arka plan ışıltısı
             Positioned.fill(
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: RadialGradient(
-                    center: const Alignment(0.75, -0.8),
-                    radius: 0.9,
+                    center: const Alignment(0.85, -0.85),
+                    radius: 0.95,
                     colors: [p.glow, Colors.transparent],
+                  ),
+                ),
+              ),
+            ),
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: const Alignment(-0.85, 0.55),
+                    radius: 0.9,
+                    colors: [p.glowSecondary, Colors.transparent],
                   ),
                 ),
               ),
@@ -263,13 +275,22 @@ class HomeScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(99),
-            child: LinearProgressIndicator(
-              value: state.progressRatio,
-              minHeight: 8,
-              backgroundColor: p.surfaceAlt,
-              valueColor: AlwaysStoppedAnimation<Color>(p.accent),
+          Container(
+            height: 10,
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: p.surfaceAlt,
+              borderRadius: BorderRadius.circular(99),
+            ),
+            child: FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: state.progressRatio.clamp(0.03, 1.0),
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: p.primaryGradient,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
             ),
           ),
         ],
@@ -288,20 +309,13 @@ class HomeScreen extends StatelessWidget {
         height: 176,
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              p.accent,
-              Color.lerp(p.accent, Colors.black, 0.18) ?? p.accent,
-            ],
-          ),
+          gradient: p.primaryGradient,
           borderRadius: BorderRadius.circular(28),
           boxShadow: [
             BoxShadow(
-              color: p.accent.withValues(alpha: 0.28),
-              blurRadius: 20,
-              offset: const Offset(0, 8),
+              color: p.accent.withValues(alpha: 0.34),
+              blurRadius: 22,
+              offset: const Offset(0, 10),
             ),
           ],
         ),
@@ -372,10 +386,19 @@ class HomeScreen extends StatelessWidget {
         height: 176,
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: const Color(0xFF151C19),
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFEC4899), Color(0xFF6366F1)],
+          ),
           borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-          boxShadow: p.cardShadow,
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFFEC4899).withValues(alpha: 0.30),
+              blurRadius: 22,
+              offset: const Offset(0, 10),
+            ),
+          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -386,11 +409,11 @@ class HomeScreen extends StatelessWidget {
               children: [
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 4,
+                    horizontal: 10,
+                    vertical: 5,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF5EEAD4).withValues(alpha: 0.16),
+                    color: Colors.white.withValues(alpha: 0.22),
                     borderRadius: BorderRadius.circular(99),
                   ),
                   child: const Row(
@@ -398,16 +421,16 @@ class HomeScreen extends StatelessWidget {
                     children: [
                       Icon(
                         Icons.auto_awesome,
-                        size: 11,
-                        color: Color(0xFF5EEAD4),
+                        size: 12,
+                        color: Colors.white,
                       ),
                       SizedBox(width: 4),
                       Text(
                         'AI',
                         style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF5EEAD4),
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
                         ),
                       ),
                     ],
@@ -474,15 +497,19 @@ class HomeScreen extends StatelessWidget {
               height: 52,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: p.accentSoft,
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFFFF9F1A), Color(0xFFFF5E57)],
+                ),
                 borderRadius: BorderRadius.circular(18),
               ),
               child: Text(
                 letter,
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.w800,
-                  color: p.accent,
+                  color: Colors.white,
                 ),
               ),
             ),
@@ -540,10 +567,19 @@ class HomeScreen extends StatelessWidget {
         height: 106,
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: p.surface,
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF10B981), Color(0xFF0EA5E9)],
+          ),
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: p.border),
-          boxShadow: p.cardShadow,
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF10B981).withValues(alpha: 0.25),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
+            ),
+          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -557,19 +593,23 @@ class HomeScreen extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
-                    color: p.muted,
+                    color: Colors.white.withValues(alpha: 0.85),
                   ),
                 ),
-                Icon(Icons.chevron_right_rounded, size: 16, color: p.muted),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  size: 16,
+                  color: Colors.white,
+                ),
               ],
             ),
             Text(
               '${state.learnedCount}',
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 28,
                 fontWeight: FontWeight.w800,
                 letterSpacing: -1,
-                color: p.accent,
+                color: Colors.white,
               ),
             ),
           ],

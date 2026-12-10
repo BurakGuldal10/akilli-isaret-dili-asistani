@@ -61,18 +61,11 @@ class CompletedLettersScreen extends StatelessWidget {
               margin: const EdgeInsets.fromLTRB(20, 8, 20, 16),
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    p.accent,
-                    Color.lerp(p.accent, Colors.black, 0.16) ?? p.accent,
-                  ],
-                ),
+                gradient: p.primaryGradient,
                 borderRadius: BorderRadius.circular(26),
                 boxShadow: [
                   BoxShadow(
-                    color: p.accent.withValues(alpha: 0.25),
+                    color: p.accent.withValues(alpha: 0.28),
                     blurRadius: 18,
                     offset: const Offset(0, 8),
                   ),

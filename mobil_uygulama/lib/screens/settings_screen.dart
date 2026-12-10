@@ -53,15 +53,7 @@ class SettingsScreen extends StatelessWidget {
                         height: 52,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              p.accent,
-                              Color.lerp(p.accent, Colors.black, 0.16) ??
-                                  p.accent,
-                            ],
-                          ),
+                          gradient: p.primaryGradient,
                           shape: BoxShape.circle,
                         ),
                         child: Text(
@@ -199,8 +191,11 @@ class SettingsScreen extends StatelessWidget {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: AppAccent.values.map((accent) {
                               final selected = accent == state.accent;
-                              final color =
+                              final c1 =
                                   state.isDarkMode ? accent.dark : accent.light;
+                              final c2 = state.isDarkMode
+                                  ? accent.darkSecondary
+                                  : accent.lightSecondary;
                               return InkWell(
                                 onTap: () => state.setAccent(accent),
                                 borderRadius: BorderRadius.circular(16),
@@ -209,8 +204,13 @@ class SettingsScreen extends StatelessWidget {
                                   width: 52,
                                   height: 44,
                                   decoration: BoxDecoration(
-                                    color: color.withValues(
-                                      alpha: selected ? 1.0 : 0.78,
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                      colors: [
+                                        c1.withValues(alpha: selected ? 1.0 : 0.8),
+                                        c2.withValues(alpha: selected ? 1.0 : 0.8),
+                                      ],
                                     ),
                                     borderRadius: BorderRadius.circular(14),
                                     border: selected

@@ -251,16 +251,16 @@ class _LetterCardsScreenState extends State<LetterCardsScreen> {
                                               height: 84,
                                               alignment: Alignment.center,
                                               decoration: BoxDecoration(
-                                                color: p.accentSoft,
+                                                gradient: p.primaryGradient,
                                                 borderRadius:
                                                     BorderRadius.circular(24),
                                               ),
                                               child: Text(
                                                 info.letter,
-                                                style: TextStyle(
+                                                style: const TextStyle(
                                                   fontSize: 40,
                                                   fontWeight: FontWeight.w800,
-                                                  color: p.accent,
+                                                  color: Colors.white,
                                                 ),
                                               ),
                                             ),
