@@ -71,7 +71,8 @@ Float32List? convertEncodedBytesToTensor(Map<String, dynamic> params) {
     final decoded = img.decodeImage(bytes);
     if (decoded == null) return null;
 
-    final oriented = mirrorHorizontal ? img.flipHorizontal(decoded) : decoded;
+    final baked = img.bakeOrientation(decoded);
+    final oriented = mirrorHorizontal ? img.flipHorizontal(baked) : baked;
     return imageToNchwTensor(oriented, cropFraction: cropFraction);
   } catch (_) {
     return null;
