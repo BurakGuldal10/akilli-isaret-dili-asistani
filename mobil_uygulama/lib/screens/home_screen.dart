@@ -144,35 +144,53 @@ class HomeScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 10),
 
-                    // 3. Görseldeki Yan Yana Canlı Pastel Bloklar (Fıstık Yeşili + Lavanta)
+                    // 3. Görseldeki Yan Yana Canlı Pastel Bloklar (Filigranlı Oyun Kartları)
                     Row(
                       children: [
                         Expanded(
                           child: Container(
-                            padding: const EdgeInsets.all(16),
+                            clipBehavior: Clip.antiAlias,
                             decoration: BoxDecoration(
                               color: const Color(0xFFC4F5B8),
                               borderRadius: BorderRadius.circular(22),
                             ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                            child: Stack(
                               children: [
-                                const Text(
-                                  'Başarı',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFF1C3B1A),
+                                Positioned(
+                                  right: -10,
+                                  bottom: -10,
+                                  child: Icon(
+                                    Icons.emoji_events_rounded,
+                                    size: 64,
+                                    color: const Color(0xFF1C3B1A)
+                                        .withValues(alpha: 0.12),
                                   ),
                                 ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  '%${state.progressPercent}',
-                                  style: const TextStyle(
-                                    fontSize: 30,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: -1,
-                                    color: Color(0xFF14161D),
+                                Padding(
+                                  padding: const EdgeInsets.all(16),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        'Başarı',
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFF1C3B1A),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        '%${state.progressPercent}',
+                                        style: const TextStyle(
+                                          fontSize: 30,
+                                          fontWeight: FontWeight.w900,
+                                          letterSpacing: -1,
+                                          color: Color(0xFF14161D),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ],
@@ -182,30 +200,48 @@ class HomeScreen extends StatelessWidget {
                         const SizedBox(width: 10),
                         Expanded(
                           child: Container(
-                            padding: const EdgeInsets.all(16),
+                            clipBehavior: Clip.antiAlias,
                             decoration: BoxDecoration(
                               color: const Color(0xFFFFD8A8),
                               borderRadius: BorderRadius.circular(22),
                             ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                            child: Stack(
                               children: [
-                                const Text(
-                                  'Öğrenilen',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFF4A2C0A),
+                                Positioned(
+                                  right: -10,
+                                  bottom: -10,
+                                  child: Icon(
+                                    Icons.star_rounded,
+                                    size: 68,
+                                    color: const Color(0xFF4A2C0A)
+                                        .withValues(alpha: 0.12),
                                   ),
                                 ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  '${state.learnedCount} / ${state.totalLetters}',
-                                  style: const TextStyle(
-                                    fontSize: 30,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: -1,
-                                    color: Color(0xFF14161D),
+                                Padding(
+                                  padding: const EdgeInsets.all(16),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        'Öğrenilen',
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFF4A2C0A),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        '${state.learnedCount} / ${state.totalLetters}',
+                                        style: const TextStyle(
+                                          fontSize: 30,
+                                          fontWeight: FontWeight.w900,
+                                          letterSpacing: -1,
+                                          color: Color(0xFF14161D),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ],
@@ -327,7 +363,7 @@ class HomeScreen extends StatelessWidget {
         ),
         Row(
           children: [
-            // Oyunsu Seri / Puan Rozeti
+            // Oyunsu XP / Seri Rozeti
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
@@ -343,9 +379,9 @@ class HomeScreen extends StatelessWidget {
                   ),
                   const SizedBox(width: 4),
                   Text(
-                    '${state.learnedCount}',
+                    '${state.learnedCount * 10} XP',
                     style: const TextStyle(
-                      fontSize: 13,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.w800,
                       color: Color(0xFF14161D),
                     ),

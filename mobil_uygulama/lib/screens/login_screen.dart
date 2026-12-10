@@ -80,9 +80,49 @@ class _LoginScreenState extends State<LoginScreen>
                   bottom: false,
                   child: FadeTransition(
                     opacity: _fade,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    child: Stack(
+                      alignment: Alignment.center,
                       children: [
+                        // Eğlenceli yüzen TİD harf rozetleri
+                        Positioned(
+                          top: 28,
+                          left: 28,
+                          child: _floatingBadge(
+                            'A',
+                            const Color(0xFFC4F5B8),
+                            -0.14,
+                          ),
+                        ),
+                        Positioned(
+                          top: 42,
+                          right: 30,
+                          child: _floatingBadge(
+                            'C',
+                            const Color(0xFFFFD8A8),
+                            0.12,
+                          ),
+                        ),
+                        Positioned(
+                          bottom: 26,
+                          left: 42,
+                          child: _floatingBadge(
+                            'L',
+                            const Color(0xFFDFD5FF),
+                            0.10,
+                          ),
+                        ),
+                        Positioned(
+                          bottom: 30,
+                          right: 38,
+                          child: _floatingBadge(
+                            'V',
+                            const Color(0xFFFFC8DD),
+                            -0.12,
+                          ),
+                        ),
+                        Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 12,
@@ -134,6 +174,8 @@ class _LoginScreenState extends State<LoginScreen>
                             color: Colors.white,
                           ),
                         ),
+                      ],
+                    ),
                       ],
                     ),
                   ),
@@ -260,6 +302,36 @@ class _LoginScreenState extends State<LoginScreen>
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _floatingBadge(String ch, Color bg, double angle) {
+    return Transform.rotate(
+      angle: angle,
+      child: Container(
+        width: 42,
+        height: 42,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.18),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Text(
+          ch,
+          style: const TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w900,
+            color: Color(0xFF14161D),
+          ),
+        ),
       ),
     );
   }

@@ -108,14 +108,32 @@ class _LetterCardsScreenState extends State<LetterCardsScreen> {
                         ),
                       ),
                       Expanded(
-                        child: Text(
-                          'Harf Kartları',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.3,
-                            color: p.text,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'Harf Kartları',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.3,
+                                  color: p.text,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(99),
+                                child: LinearProgressIndicator(
+                                  value: state.progressRatio.clamp(0.04, 1.0),
+                                  minHeight: 6,
+                                  backgroundColor: p.surfaceAlt,
+                                  valueColor:
+                                      AlwaysStoppedAnimation<Color>(p.accent),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -301,11 +319,38 @@ class _LetterCardsScreenState extends State<LetterCardsScreen> {
                                   Expanded(
                                     child: GestureDetector(
                                       onTap: () {
+                                        final wasLearned =
+                                            state.isLearned(_selectedLetter);
                                         setState(() {
                                           state.toggleLetterLearned(
                                             _selectedLetter,
                                           );
                                         });
+                                        if (!wasLearned) {
+                                          ScaffoldMessenger.of(context)
+                                            ..hideCurrentSnackBar()
+                                            ..showSnackBar(
+                                              SnackBar(
+                                                content: Text(
+                                                  'Harika! $_selectedLetter harfi öğrenildi (+10 XP)',
+                                                  style: const TextStyle(
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                                behavior:
+                                                    SnackBarBehavior.floating,
+                                                duration: const Duration(
+                                                  milliseconds: 1400,
+                                                ),
+                                                backgroundColor:
+                                                    const Color(0xFF22C55E),
+                                                shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(14),
+                                                ),
+                                              ),
+                                            );
+                                        }
                                       },
                                       child: Container(
                                         padding: const EdgeInsets.symmetric(
