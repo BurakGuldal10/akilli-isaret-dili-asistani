@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import '../core/app_theme.dart';
 import '../models/letter_info.dart';
+import '../models/word_practice.dart';
 
 /// Uygulama genelindeki tema, kullanıcı oturumu, kamera ve 23 harf ilerleme durumu
 class AppState extends ChangeNotifier {
@@ -26,6 +27,12 @@ class AppState extends ChangeNotifier {
   final Map<String, int> _letterAccuracy = {'A': 95, 'B': 92};
   String _activeLetter = 'C';
 
+  // Kısa Kelime Pratiği Durumu
+  WordChallenge? _activeWordChallenge;
+  int _wordLetterIndex = 0;
+  final List<int> _wordLetterScores = [];
+  final Set<String> _completedWords = {};
+
   bool get isDarkMode => _isDarkMode;
   AppAccent get accent => _accent;
   AppPalette get palette => AppPalette.of(isDark: _isDarkMode, accent: _accent);
@@ -46,6 +53,21 @@ class AppState extends ChangeNotifier {
   int get progressPercent => (progressRatio * 100).round();
 
   String get activeLetter => _activeLetter;
+
+  WordChallenge? get activeWordChallenge => _activeWordChallenge;
+  bool get isWordPracticeActive => _activeWordChallenge != null;
+  int get wordLetterIndex => _wordLetterIndex;
+  List<int> get wordLetterScores => List.unmodifiable(_wordLetterScores);
+  Set<String> get completedWords => Set.unmodifiable(_completedWords);
+  int get completedWordCount => _completedWords.length;
+
+  int get wordAverageAccuracy {
+    if (_wordLetterScores.isEmpty) return 0;
+    final sum = _wordLetterScores.fold<int>(0, (acc, v) => acc + v);
+    return (sum / _wordLetterScores.length).round();
+  }
+
+  bool isWordCompleted(String word) => _completedWords.contains(word);
 
   String get nextUnlearnedLetter {
     for (final ch in LetterInfo.alphabets) {
@@ -113,6 +135,69 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Kısa kelime pratiği oturumu başlatır ve ilk harfi aktif eder.
+  void startWordPractice(WordChallenge challenge) {
+    final letters = challenge.letters;
+    if (letters.isEmpty) return;
+    _activeWordChallenge = challenge;
+    _wordLetterIndex = 0;
+    _wordLetterScores.clear();
+    _activeLetter = letters.first;
+    notifyListeners();
+  }
+
+  /// Aktif kelime pratiğinden çıkıp standart tek harf moduna döner.
+  void exitWordPractice() {
+    if (_activeWordChallenge == null) return;
+    _activeWordChallenge = null;
+    _wordLetterIndex = 0;
+    _wordLetterScores.clear();
+    notifyListeners();
+  }
+
+  /// Kelimedeki mevcut harfin doğru algılandığını kaydeder.
+  /// Kelimenin son harfi de tamamlandıysa `true` döndürür.
+  bool recordWordLetterSuccess({required int accuracy}) {
+    final challenge = _activeWordChallenge;
+    if (challenge == null) return false;
+    final letters = challenge.letters;
+    if (_wordLetterIndex >= letters.length) return true;
+
+    _wordLetterScores.add(accuracy);
+    final isLast = _wordLetterIndex >= letters.length - 1;
+    if (isLast) {
+      _completedWords.add(challenge.word);
+      _wordLetterIndex = letters.length;
+      notifyListeners();
+      return true;
+    }
+
+    _wordLetterIndex += 1;
+    _activeLetter = letters[_wordLetterIndex];
+    notifyListeners();
+    return false;
+  }
+
+  /// Sıradaki kelime görevini seçip başlatır.
+  WordChallenge startNextWordChallenge() {
+    const all = WordPracticeCatalog.challenges;
+    final currentWord = _activeWordChallenge?.word;
+    final currentIdx =
+        currentWord == null ? -1 : all.indexWhere((c) => c.word == currentWord);
+
+    WordChallenge next = all[(currentIdx + 1) % all.length];
+    for (int offset = 1; offset <= all.length; offset++) {
+      final candidate = all[(currentIdx + offset) % all.length];
+      if (!_completedWords.contains(candidate.word)) {
+        next = candidate;
+        break;
+      }
+    }
+
+    startWordPractice(next);
+    return next;
+  }
+
   void setUseFrontCamera(bool value) {
     if (_useFrontCamera != value) {
       _useFrontCamera = value;
@@ -151,6 +236,10 @@ class AppState extends ChangeNotifier {
     _isLoggedIn = false;
     _learnedLetters.clear();
     _letterAccuracy.clear();
+    _activeWordChallenge = null;
+    _wordLetterIndex = 0;
+    _wordLetterScores.clear();
+    _completedWords.clear();
     _activeLetter = LetterInfo.alphabets.first;
     notifyListeners();
   }

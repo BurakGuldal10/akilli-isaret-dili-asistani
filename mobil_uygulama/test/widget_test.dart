@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:mobil_uygulama/main.dart';
 import 'package:mobil_uygulama/models/letter_info.dart';
+import 'package:mobil_uygulama/models/word_practice.dart';
 import 'package:mobil_uygulama/providers/app_state.dart';
 import 'package:mobil_uygulama/screens/home_screen.dart';
 import 'package:mobil_uygulama/screens/letter_cards_screen.dart';
@@ -166,5 +167,37 @@ void main() {
     expect(AppState.instance.activeLetter, 'A');
 
     AppState.instance.setActiveLetter(prevLetter);
+  });
+
+  test('WordPracticeCatalog tum harfleri 23 harflik alfabede bulunur ve oturum ilerler', () {
+    for (final challenge in WordPracticeCatalog.challenges) {
+      expect(challenge.letters.length, greaterThanOrEqualTo(2));
+      for (final ch in challenge.letters) {
+        expect(LetterInfo.alphabets.contains(ch), isTrue);
+      }
+    }
+
+    final state = AppState.instance;
+    final prevLetter = state.activeLetter;
+
+    const elChallenge = WordChallenge(word: 'EL', hint: 'Test', level: 'Kolay');
+    state.startWordPractice(elChallenge);
+    expect(state.isWordPracticeActive, isTrue);
+    expect(state.activeLetter, 'E');
+    expect(state.wordLetterIndex, 0);
+
+    final done1 = state.recordWordLetterSuccess(accuracy: 90);
+    expect(done1, isFalse);
+    expect(state.activeLetter, 'L');
+    expect(state.wordLetterIndex, 1);
+
+    final done2 = state.recordWordLetterSuccess(accuracy: 80);
+    expect(done2, isTrue);
+    expect(state.isWordCompleted('EL'), isTrue);
+    expect(state.wordAverageAccuracy, 85);
+
+    state.exitWordPractice();
+    expect(state.isWordPracticeActive, isFalse);
+    state.setActiveLetter(prevLetter);
   });
 }
