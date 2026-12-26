@@ -363,18 +363,168 @@ class _RecognitionScreenState extends State<RecognitionScreen>
     });
   }
 
-  void _stepLetter(int delta) {
+  void _selectLetter(String letter) {
     _cancelCountdown(notify: false);
+    AppState.instance.setActiveLetter(letter);
+    setState(() {
+      _latestPrediction = null;
+      _predictionError = null;
+    });
+  }
+
+  void _stepLetter(int delta) {
     final state = AppState.instance;
     const list = LetterInfo.alphabets;
     final idx = list.indexOf(state.activeLetter);
     final nextIdx = (idx + delta) % list.length;
     final nextLetter = list[nextIdx < 0 ? list.length - 1 : nextIdx];
-    state.setActiveLetter(nextLetter);
-    setState(() {
-      _latestPrediction = null;
-      _predictionError = null;
-    });
+    _selectLetter(nextLetter);
+  }
+
+  void _showLetterPickerSheet(BuildContext context, AppPalette p) {
+    final state = AppState.instance;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) => Container(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+        decoration: BoxDecoration(
+          color: const Color(0xFF14161D),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 38,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.25),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Hedef Harf Seç',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    child: Text(
+                      '${state.learnedCount} / ${state.totalLetters} Öğrenildi',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white.withValues(alpha: 0.82),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: LetterInfo.alphabets.length,
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 6,
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  childAspectRatio: 0.95,
+                ),
+                itemBuilder: (_, idx) {
+                  final ch = LetterInfo.alphabets[idx];
+                  final selected = ch == state.activeLetter;
+                  final learned = state.isLearned(ch);
+                  final guide = state.getGuide(ch);
+
+                  return InkWell(
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      _selectLetter(ch);
+                    },
+                    borderRadius: BorderRadius.circular(14),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        gradient: selected ? p.primaryGradient : null,
+                        color: selected
+                            ? null
+                            : Colors.white.withValues(
+                                alpha: learned ? 0.12 : 0.06,
+                              ),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: selected
+                              ? Colors.white.withValues(alpha: 0.45)
+                              : learned
+                                  ? const Color(0xFF6EE7B7)
+                                      .withValues(alpha: 0.55)
+                                  : Colors.white.withValues(alpha: 0.10),
+                        ),
+                      ),
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                ch,
+                                style: const TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              Text(
+                                guide.handCount == 1 ? '1 El' : '2 El',
+                                style: TextStyle(
+                                  fontSize: 8.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white.withValues(alpha: 0.72),
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (learned)
+                            const Positioned(
+                              right: 5,
+                              top: 5,
+                              child: Icon(
+                                Icons.check_circle_rounded,
+                                size: 11,
+                                color: Color(0xFF6EE7B7),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void _showReferenceModal(
@@ -534,37 +684,52 @@ class _RecognitionScreenState extends State<RecognitionScreen>
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 18,
-                              vertical: 10,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.45),
-                              borderRadius: BorderRadius.circular(99),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.16),
+                          InkWell(
+                            onTap: () => _showLetterPickerSheet(context, p),
+                            borderRadius: BorderRadius.circular(99),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 9,
                               ),
-                            ),
-                            child: RichText(
-                              text: TextSpan(
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.45),
+                                borderRadius: BorderRadius.circular(99),
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.22),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  TextSpan(
-                                    text: 'Hedef: ',
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w500,
-                                      color:
-                                          Colors.white.withValues(alpha: 0.88),
+                                  RichText(
+                                    text: TextSpan(
+                                      children: [
+                                        TextSpan(
+                                          text: 'Hedef: ',
+                                          style: TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w500,
+                                            color: Colors.white
+                                                .withValues(alpha: 0.88),
+                                          ),
+                                        ),
+                                        TextSpan(
+                                          text: target,
+                                          style: const TextStyle(
+                                            fontSize: 22,
+                                            fontWeight: FontWeight.w800,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                  TextSpan(
-                                    text: target,
-                                    style: const TextStyle(
-                                      fontSize: 24,
-                                      fontWeight: FontWeight.w800,
-                                      color: Colors.white,
-                                    ),
+                                  const SizedBox(width: 6),
+                                  Icon(
+                                    Icons.keyboard_arrow_down_rounded,
+                                    size: 20,
+                                    color: Colors.white.withValues(alpha: 0.85),
                                   ),
                                 ],
                               ),
