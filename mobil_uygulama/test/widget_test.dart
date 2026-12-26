@@ -5,6 +5,7 @@ import 'package:mobil_uygulama/main.dart';
 import 'package:mobil_uygulama/models/letter_info.dart';
 import 'package:mobil_uygulama/providers/app_state.dart';
 import 'package:mobil_uygulama/services/image_converter.dart';
+import 'package:mobil_uygulama/services/onnx_inference_service.dart';
 
 void main() {
   test('23 harf listesi Türkçe özel karakterleri içermez ve rehberle eşleşir', () {
@@ -78,6 +79,20 @@ void main() {
     expect(state.confidenceThreshold, 0.90);
     state.setConfidenceThreshold(0.55);
     expect(state.confidenceThreshold, 0.55);
+  });
+
+  test('buildTopPredictions en yuksek 3 sinifi azalan sirada dondurur', () {
+    final labels = ['A', 'B', 'C', 'D', 'E'];
+    final scores = [0.05, 0.62, 0.10, 0.20, 0.03];
+
+    final top3 = OnnxInferenceService.buildTopPredictions(labels, scores);
+    expect(top3.length, 3);
+    expect(top3[0].letter, 'B');
+    expect(top3[0].confidencePercent, 62);
+    expect(top3[1].letter, 'D');
+    expect(top3[1].confidencePercent, 20);
+    expect(top3[2].letter, 'C');
+    expect(top3[2].confidencePercent, 10);
   });
 
   testWidgets('Uygulama açılış ekranı TİD Asistanı başlığını gösterir',

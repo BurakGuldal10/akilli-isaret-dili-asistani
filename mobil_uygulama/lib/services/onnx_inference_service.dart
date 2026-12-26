@@ -4,16 +4,31 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_onnxruntime/flutter_onnxruntime.dart';
 
+/// Tek bir sınıfın harf ve olasılık bilgisini temsil eder.
+class LabelScore {
+  final String letter;
+  final double confidence;
+
+  const LabelScore({
+    required this.letter,
+    required this.confidence,
+  });
+
+  int get confidencePercent => (confidence * 100).round().clamp(0, 100);
+}
+
 /// Tek bir model tahmin sonucunu temsil eder.
 class PredictionResult {
   final String letter;
   final double confidence;
   final bool meetsThreshold;
+  final List<LabelScore> topPredictions;
 
   const PredictionResult({
     required this.letter,
     required this.confidence,
     required this.meetsThreshold,
+    this.topPredictions = const [],
   });
 
   int get confidencePercent => (confidence * 100).round().clamp(0, 100);
@@ -150,11 +165,36 @@ class OnnxInferenceService extends ChangeNotifier {
       }
     }
 
+    final topPredictions = buildTopPredictions(_labels, scores, topK: 3);
+
     return PredictionResult(
       letter: _labels[bestIndex],
       confidence: bestScore,
       meetsThreshold: bestScore >= confidenceThreshold,
+      topPredictions: topPredictions,
     );
+  }
+
+  /// Olasılık vektöründen en yüksek [topK] sınıfı azalan sırada döndürür.
+  static List<LabelScore> buildTopPredictions(
+    List<String> labels,
+    List<double> scores, {
+    int topK = 3,
+  }) {
+    final count = math.min(labels.length, scores.length);
+    if (count == 0 || topK <= 0) return const [];
+
+    final indices = List<int>.generate(count, (i) => i)
+      ..sort((a, b) => scores[b].compareTo(scores[a]));
+
+    final limit = math.min(topK, count);
+    return List<LabelScore>.unmodifiable([
+      for (int i = 0; i < limit; i++)
+        LabelScore(
+          letter: labels[indices[i]],
+          confidence: scores[indices[i]],
+        ),
+    ]);
   }
 
   Future<List<double>?> _inferProbabilities(Float32List inputTensorData) async {

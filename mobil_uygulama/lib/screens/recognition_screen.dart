@@ -791,53 +791,71 @@ class _RecognitionScreenState extends State<RecognitionScreen>
                           // Alt Algılama Özet Kartı (Yüzen alt menünün üzerinde temiz boşluk)
                           Container(
                             margin: const EdgeInsets.fromLTRB(16, 0, 16, 96),
-                            padding: const EdgeInsets.all(16),
+                            padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.42),
+                              color: Colors.black.withValues(alpha: 0.48),
                               borderRadius: BorderRadius.circular(22),
                               border: Border.all(
                                 color: Colors.white.withValues(alpha: 0.14),
                               ),
                             ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'DEĞERLENDİRME ($target HARFİ)',
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          letterSpacing: 0.6,
-                                          color: Colors.white
-                                              .withValues(alpha: 0.68),
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      _buildPredictionReadout(
-                                        isPreviewReady: isPreviewReady,
-                                        prediction: prediction,
-                                        isMatched: isMatched,
-                                      ),
-                                    ],
-                                  ),
-                                ),
                                 Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
-                                    _stepButton(
-                                      Icons.chevron_left,
-                                      () => _stepLetter(-1),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'DEĞERLENDİRME ($target HARFİ)',
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              letterSpacing: 0.6,
+                                              color: Colors.white
+                                                  .withValues(alpha: 0.68),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          _buildPredictionReadout(
+                                            isPreviewReady: isPreviewReady,
+                                            prediction: prediction,
+                                            isMatched: isMatched,
+                                          ),
+                                        ],
+                                      ),
                                     ),
-                                    const SizedBox(width: 8),
-                                    _stepButton(
-                                      Icons.chevron_right,
-                                      () => _stepLetter(1),
+                                    Row(
+                                      children: [
+                                        _stepButton(
+                                          Icons.chevron_left,
+                                          () => _stepLetter(-1),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        _stepButton(
+                                          Icons.chevron_right,
+                                          () => _stepLetter(1),
+                                        ),
+                                      ],
                                     ),
                                   ],
                                 ),
+                                if (isPreviewReady &&
+                                    !_isPredicting &&
+                                    prediction != null &&
+                                    prediction.topPredictions.isNotEmpty) ...[
+                                  const SizedBox(height: 10),
+                                  _buildTopPredictionsBar(
+                                    prediction.topPredictions,
+                                    target: target,
+                                    accent: p.accent,
+                                  ),
+                                ],
                               ],
                             ),
                           ),
@@ -928,13 +946,111 @@ class _RecognitionScreenState extends State<RecognitionScreen>
     final color =
         isMatched ? const Color(0xFF6EE7B7) : Colors.redAccent.shade100;
 
-    return Text(
-      isMatched ? 'Doğru' : 'Yanlış',
-      style: TextStyle(
-        fontSize: 24,
-        fontWeight: FontWeight.w700,
-        color: color,
-      ),
+    return Row(
+      children: [
+        Text(
+          isMatched ? 'Doğru' : 'Yanlış',
+          style: TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w700,
+            color: color,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            'Algılanan: ${prediction.letter} (%${prediction.confidencePercent})',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: Colors.white.withValues(alpha: 0.85),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTopPredictionsBar(
+    List<LabelScore> topPredictions, {
+    required String target,
+    required Color accent,
+  }) {
+    return Row(
+      children: [
+        for (int i = 0; i < topPredictions.length; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(
+            child: Builder(
+              builder: (_) {
+                final item = topPredictions[i];
+                final isTarget = item.letter == target;
+                final barColor = isTarget
+                    ? const Color(0xFF6EE7B7)
+                    : (i == 0 ? accent : Colors.white.withValues(alpha: 0.45));
+
+                return Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(
+                      alpha: isTarget ? 0.14 : 0.07,
+                    ),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: isTarget
+                          ? const Color(0xFF6EE7B7).withValues(alpha: 0.6)
+                          : Colors.white.withValues(alpha: 0.1),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            '#${i + 1} ${item.letter}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: isTarget
+                                  ? const Color(0xFF6EE7B7)
+                                  : Colors.white,
+                            ),
+                          ),
+                          Text(
+                            '%${item.confidencePercent}',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white.withValues(alpha: 0.78),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(99),
+                        child: LinearProgressIndicator(
+                          value: item.confidence.clamp(0.0, 1.0),
+                          minHeight: 4,
+                          backgroundColor: Colors.white.withValues(alpha: 0.14),
+                          valueColor: AlwaysStoppedAnimation<Color>(barColor),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ],
     );
   }
 
