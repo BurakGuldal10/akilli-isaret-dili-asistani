@@ -70,6 +70,7 @@ enum AppAccent {
 
 /// Uygulamanın canlı gradyan destekli açık/koyu tema paleti
 class AppPalette {
+  final bool isDark;
   final Color background;
   final Color surface;
   final Color surfaceAlt;
@@ -79,14 +80,22 @@ class AppPalette {
   final Color accent;
   final Color accentSecondary;
   final Color accentSoft;
+  final Color accentSecondarySoft;
   final Color accentText;
+  final Color success;
+  final Color successSoft;
+  final Color warning;
+  final Color warningSoft;
   final Color danger;
   final Color dangerSoft;
+  final Color panelBg;
+  final Color panelBorder;
   final Color cameraBg;
   final Color glow;
   final Color glowSecondary;
 
   const AppPalette({
+    required this.isDark,
     required this.background,
     required this.surface,
     required this.surfaceAlt,
@@ -96,9 +105,16 @@ class AppPalette {
     required this.accent,
     required this.accentSecondary,
     required this.accentSoft,
+    required this.accentSecondarySoft,
     required this.accentText,
+    required this.success,
+    required this.successSoft,
+    required this.warning,
+    required this.warningSoft,
     required this.danger,
     required this.dangerSoft,
+    required this.panelBg,
+    required this.panelBorder,
     required this.cameraBg,
     required this.glow,
     required this.glowSecondary,
@@ -121,6 +137,7 @@ class AppPalette {
   factory AppPalette.of({required bool isDark, required AppAccent accent}) {
     if (isDark) {
       return AppPalette(
+        isDark: true,
         background: const Color(0xFF0B0E17),
         surface: const Color(0xFF141928),
         surfaceAlt: const Color(0xFF1E2538),
@@ -130,15 +147,24 @@ class AppPalette {
         accent: accent.dark,
         accentSecondary: accent.darkSecondary,
         accentSoft: accent.darkSoft,
+        accentSecondarySoft:
+            Color.lerp(const Color(0xFF141928), accent.darkSecondary, 0.22)!,
         accentText: const Color(0xFF090D16),
+        success: const Color(0xFF34D399),
+        successSoft: const Color(0xFF102A25),
+        warning: const Color(0xFFFBBF24),
+        warningSoft: const Color(0xFF2E2311),
         danger: const Color(0xFFFF6B81),
         dangerSoft: const Color(0xFF3B1722),
+        panelBg: const Color(0xFF141928),
+        panelBorder: const Color(0xFF283149),
         cameraBg: const Color(0xFF070A12),
         glow: accent.dark.withValues(alpha: 0.25),
         glowSecondary: accent.darkSecondary.withValues(alpha: 0.20),
       );
     }
     return AppPalette(
+      isDark: false,
       background: const Color(0xFFF4F6FB),
       surface: const Color(0xFFFFFFFF),
       surfaceAlt: const Color(0xFFE9EDF7),
@@ -148,9 +174,17 @@ class AppPalette {
       accent: accent.light,
       accentSecondary: accent.lightSecondary,
       accentSoft: accent.lightSoft,
+      accentSecondarySoft:
+          Color.lerp(const Color(0xFFFFFFFF), accent.lightSecondary, 0.16)!,
       accentText: const Color(0xFFFFFFFF),
+      success: const Color(0xFF059669),
+      successSoft: const Color(0xFFD1FAE5),
+      warning: const Color(0xFFD97706),
+      warningSoft: const Color(0xFFFEF3C7),
       danger: const Color(0xFFE11D48),
       dangerSoft: const Color(0xFFFFE4E6),
+      panelBg: const Color(0xFFFFFFFF),
+      panelBorder: const Color(0xFFE0E6F3),
       cameraBg: const Color(0xFF0B0F1A),
       glow: accent.light.withValues(alpha: 0.18),
       glowSecondary: accent.lightSecondary.withValues(alpha: 0.16),
