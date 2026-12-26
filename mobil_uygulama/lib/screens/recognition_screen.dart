@@ -522,15 +522,13 @@ class _RecognitionScreenState extends State<RecognitionScreen>
                   ),
                 ),
 
-              // Okunabilirlik için hafif koyu katman
-              Container(color: Colors.black.withValues(alpha: 0.25)),
-
               SafeArea(
                 bottom: false,
                 child: Column(
                   children: [
-                    // Üst Bar
-                    Padding(
+                    // Üst Bar (odak maskesi ile kesintisiz %55 koyu zemin)
+                    Container(
+                      color: Colors.black.withValues(alpha: 0.55),
                       padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -605,17 +603,43 @@ class _RecognitionScreenState extends State<RecognitionScreen>
                         },
                         child: LayoutBuilder(
                           builder: (context, constraints) {
+                            const labelReserve = 36.0;
+                            final usableHeight = math.max(
+                              120.0,
+                              constraints.maxHeight - labelReserve,
+                            );
                             final boxSize = math.min(
                                   constraints.maxWidth,
-                                  constraints.maxHeight,
+                                  usableHeight,
                                 ) *
                                 _cropFraction;
+                            final left = (constraints.maxWidth - boxSize) / 2;
+                            final top = (usableHeight - boxSize) / 2;
+                            final cutoutRect = Rect.fromLTWH(
+                              left,
+                              top,
+                              boxSize,
+                              boxSize,
+                            );
 
-                            return Center(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  CustomPaint(
+                            return Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                // Kare dışında %55 koyu odak maskesi (scrim)
+                                CustomPaint(
+                                  painter: _ViewfinderScrimPainter(
+                                    cutoutRect: cutoutRect,
+                                    cornerRadius: 24,
+                                    scrimColor:
+                                        Colors.black.withValues(alpha: 0.55),
+                                  ),
+                                ),
+                                Positioned(
+                                  left: left,
+                                  top: top,
+                                  width: boxSize,
+                                  height: boxSize,
+                                  child: CustomPaint(
                                     painter: _ViewfinderCornerPainter(
                                       color: isMatched
                                           ? const Color(0xFF6EE7B7)
@@ -629,8 +653,6 @@ class _RecognitionScreenState extends State<RecognitionScreen>
                                     child: AnimatedContainer(
                                       duration:
                                           const Duration(milliseconds: 220),
-                                      width: boxSize,
-                                      height: boxSize,
                                       decoration: BoxDecoration(
                                         borderRadius: BorderRadius.circular(24),
                                         color: isMatched
@@ -650,155 +672,174 @@ class _RecognitionScreenState extends State<RecognitionScreen>
                                       ),
                                     ),
                                   ),
-                                  if (isPreviewReady && _cameraError == null)
-                                    Padding(
-                                      padding: const EdgeInsets.only(top: 10),
-                                      child: Text(
-                                        isMatched
-                                            ? 'Harika! $target harfi doğru'
+                                ),
+                                if (isPreviewReady && _cameraError == null)
+                                  Positioned(
+                                    left: 20,
+                                    right: 20,
+                                    top: top + boxSize + 10,
+                                    child: Text(
+                                      isMatched
+                                          ? 'Harika! $target harfi doğru'
+                                          : isWrong
+                                              ? 'Yanlış, elinizi kareye yerleştirip tekrar deneyin'
+                                              : 'Elinizi aydınlık karenin içine yerleştirip fotoğraf çekin',
+                                      textAlign: TextAlign.center,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: (isMatched || isWrong)
+                                            ? FontWeight.w600
+                                            : FontWeight.w400,
+                                        color: isMatched
+                                            ? const Color(0xFF6EE7B7)
                                             : isWrong
-                                                ? 'Yanlış, elinizi kareye yerleştirip tekrar deneyin'
-                                                : 'Elinizi büyük karenin içine yerleştirip fotoğraf çekin',
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: (isMatched || isWrong)
-                                              ? FontWeight.w600
-                                              : FontWeight.w400,
-                                          color: isMatched
-                                              ? const Color(0xFF6EE7B7)
-                                              : isWrong
-                                                  ? Colors.redAccent.shade100
-                                                  : Colors.white
-                                                      .withValues(alpha: 0.85),
-                                        ),
+                                                ? Colors.redAccent.shade100
+                                                : Colors.white
+                                                    .withValues(alpha: 0.88),
                                       ),
                                     ),
-                                ],
-                              ),
+                                  ),
+                              ],
                             );
                           },
                         ),
                       ),
                     ),
 
-                    // Zamanlayıcı Seçici + Fotoğraf Çek Butonu
-                    if (isPreviewReady && _cameraError == null)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                        child: Column(
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                _delayChip(0, 'Anlık', p),
-                                const SizedBox(width: 8),
-                                _delayChip(3, '3 sn', p),
-                                const SizedBox(width: 8),
-                                _delayChip(5, '5 sn', p),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            SizedBox(
-                              width: double.infinity,
-                              height: 48,
-                              child: FilledButton.icon(
-                                onPressed:
-                                    _isPredicting ? null : _onCapturePressed,
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: _countdownRemaining != null
-                                      ? Colors.redAccent.shade200
-                                      : p.accent,
-                                  foregroundColor: Colors.white,
-                                  disabledBackgroundColor:
-                                      p.accent.withValues(alpha: 0.5),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                ),
-                                icon: _isPredicting
-                                    ? const SizedBox(
-                                        width: 18,
-                                        height: 18,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: Colors.white,
-                                        ),
-                                      )
-                                    : Icon(
-                                        _countdownRemaining != null
-                                            ? Icons.close
-                                            : (_selectedDelaySeconds > 0
-                                                ? Icons.timer_outlined
-                                                : Icons.camera_alt_outlined),
-                                        size: 20,
-                                      ),
-                                label: Text(
-                                  _isPredicting
-                                      ? 'Analiz ediliyor...'
-                                      : _countdownRemaining != null
-                                          ? 'İptal Et ($_countdownRemaining sn)'
-                                          : _selectedDelaySeconds > 0
-                                              ? '$_selectedDelaySeconds sn Sonra Otomatik Çek'
-                                              : 'Fotoğraf Çek ve Değerlendir',
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                    // Alt Algılama Özet Kartı (Yüzen alt menünün üzerinde temiz boşluk)
+                    // Alt kontroller + değerlendirme kartı (odak maskesi ile uyumlu %55 zemin)
                     Container(
-                      margin: const EdgeInsets.fromLTRB(16, 0, 16, 96),
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.48),
-                        borderRadius: BorderRadius.circular(22),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.14),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      color: Colors.black.withValues(alpha: 0.55),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                          // Zamanlayıcı Seçici + Fotoğraf Çek Butonu
+                          if (isPreviewReady && _cameraError == null)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                              child: Column(
+                                children: [
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      _delayChip(0, 'Anlık', p),
+                                      const SizedBox(width: 8),
+                                      _delayChip(3, '3 sn', p),
+                                      const SizedBox(width: 8),
+                                      _delayChip(5, '5 sn', p),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  SizedBox(
+                                    width: double.infinity,
+                                    height: 48,
+                                    child: FilledButton.icon(
+                                      onPressed: _isPredicting
+                                          ? null
+                                          : _onCapturePressed,
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor:
+                                            _countdownRemaining != null
+                                                ? Colors.redAccent.shade200
+                                                : p.accent,
+                                        foregroundColor: Colors.white,
+                                        disabledBackgroundColor:
+                                            p.accent.withValues(alpha: 0.5),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(16),
+                                        ),
+                                      ),
+                                      icon: _isPredicting
+                                          ? const SizedBox(
+                                              width: 18,
+                                              height: 18,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                                color: Colors.white,
+                                              ),
+                                            )
+                                          : Icon(
+                                              _countdownRemaining != null
+                                                  ? Icons.close
+                                                  : (_selectedDelaySeconds > 0
+                                                      ? Icons.timer_outlined
+                                                      : Icons
+                                                          .camera_alt_outlined),
+                                              size: 20,
+                                            ),
+                                      label: Text(
+                                        _isPredicting
+                                            ? 'Analiz ediliyor...'
+                                            : _countdownRemaining != null
+                                                ? 'İptal Et ($_countdownRemaining sn)'
+                                                : _selectedDelaySeconds > 0
+                                                    ? '$_selectedDelaySeconds sn Sonra Otomatik Çek'
+                                                    : 'Fotoğraf Çek ve Değerlendir',
+                                        style: const TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+
+                          // Alt Algılama Özet Kartı (Yüzen alt menünün üzerinde temiz boşluk)
+                          Container(
+                            margin: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.42),
+                              borderRadius: BorderRadius.circular(22),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.14),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(
-                                  'DEĞERLENDİRME ($target HARFİ)',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    letterSpacing: 0.6,
-                                    color: Colors.white.withValues(alpha: 0.68),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'DEĞERLENDİRME ($target HARFİ)',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          letterSpacing: 0.6,
+                                          color: Colors.white
+                                              .withValues(alpha: 0.68),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      _buildPredictionReadout(
+                                        isPreviewReady: isPreviewReady,
+                                        prediction: prediction,
+                                        isMatched: isMatched,
+                                      ),
+                                    ],
                                   ),
                                 ),
-                                const SizedBox(height: 2),
-                                _buildPredictionReadout(
-                                  isPreviewReady: isPreviewReady,
-                                  prediction: prediction,
-                                  isMatched: isMatched,
+                                Row(
+                                  children: [
+                                    _stepButton(
+                                      Icons.chevron_left,
+                                      () => _stepLetter(-1),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    _stepButton(
+                                      Icons.chevron_right,
+                                      () => _stepLetter(1),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
-                          ),
-                          Row(
-                            children: [
-                              _stepButton(
-                                Icons.chevron_left,
-                                () => _stepLetter(-1),
-                              ),
-                              const SizedBox(width: 8),
-                              _stepButton(
-                                Icons.chevron_right,
-                                () => _stepLetter(1),
-                              ),
-                            ],
                           ),
                         ],
                       ),
@@ -1110,4 +1151,42 @@ class _ViewfinderCornerPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _ViewfinderCornerPainter oldDelegate) =>
       oldDelegate.color != color || oldDelegate.strokeWidth != strokeWidth;
+}
+
+/// Merkezdeki el kırpma karesini açık bırakıp çevresini koyulaştıran odak maskesi
+class _ViewfinderScrimPainter extends CustomPainter {
+  final Rect cutoutRect;
+  final double cornerRadius;
+  final Color scrimColor;
+
+  const _ViewfinderScrimPainter({
+    required this.cutoutRect,
+    this.cornerRadius = 24,
+    required this.scrimColor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final fullPath = Path()..addRect(Offset.zero & size);
+    final holePath = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          cutoutRect,
+          Radius.circular(cornerRadius),
+        ),
+      );
+
+    final scrimPath = Path.combine(PathOperation.difference, fullPath, holePath);
+    final paint = Paint()
+      ..color = scrimColor
+      ..style = PaintingStyle.fill;
+
+    canvas.drawPath(scrimPath, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _ViewfinderScrimPainter oldDelegate) =>
+      oldDelegate.cutoutRect != cutoutRect ||
+      oldDelegate.cornerRadius != cornerRadius ||
+      oldDelegate.scrimColor != scrimColor;
 }
