@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import '../core/app_theme.dart';
 import '../models/letter_info.dart';
 import '../providers/app_state.dart';
+
+/// Harf kartlarında el sayısına göre filtreleme seçeneği
+enum _HandFilter { all, single, two }
 
 /// Harf ve Kart Ekranı: Tam ekran modern sahne, yüzen eylem barı ve harf şeridi
 class LetterCardsScreen extends StatefulWidget {
@@ -19,7 +23,16 @@ class LetterCardsScreen extends StatefulWidget {
 
 class _LetterCardsScreenState extends State<LetterCardsScreen> {
   late String _selectedLetter;
+  _HandFilter _filter = _HandFilter.all;
   final ScrollController _stripController = ScrollController();
+
+  List<String> get _filteredLetters {
+    if (_filter == _HandFilter.all) return LetterInfo.alphabets;
+    final targetHands = _filter == _HandFilter.single ? 1 : 2;
+    return LetterInfo.alphabets
+        .where((ch) => AppState.instance.getGuide(ch).handCount == targetHands)
+        .toList(growable: false);
+  }
 
   @override
   void initState() {
@@ -34,6 +47,19 @@ class _LetterCardsScreenState extends State<LetterCardsScreen> {
     super.dispose();
   }
 
+  void _setFilter(_HandFilter next) {
+    if (_filter == next) return;
+    setState(() {
+      _filter = next;
+      final list = _filteredLetters;
+      if (list.isNotEmpty && !list.contains(_selectedLetter)) {
+        _selectedLetter = list.first;
+        AppState.instance.setActiveLetter(_selectedLetter);
+      }
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollStripToSelected());
+  }
+
   void _selectLetter(String ch) {
     setState(() => _selectedLetter = ch);
     AppState.instance.setActiveLetter(ch);
@@ -41,15 +67,17 @@ class _LetterCardsScreenState extends State<LetterCardsScreen> {
   }
 
   void _stepLetter(int delta) {
-    const list = LetterInfo.alphabets;
+    final list = _filteredLetters;
+    if (list.isEmpty) return;
     final idx = list.indexOf(_selectedLetter);
-    final nextIdx = (idx + delta) % list.length;
+    final baseIdx = idx < 0 ? 0 : idx;
+    final nextIdx = (baseIdx + delta) % list.length;
     _selectLetter(list[nextIdx < 0 ? list.length - 1 : nextIdx]);
   }
 
   void _scrollStripToSelected() {
     if (!_stripController.hasClients) return;
-    final idx = LetterInfo.alphabets.indexOf(_selectedLetter);
+    final idx = _filteredLetters.indexOf(_selectedLetter);
     if (idx < 0) return;
     final target = (idx * 52.0 - 120).clamp(
       0.0,
@@ -66,9 +94,14 @@ class _LetterCardsScreenState extends State<LetterCardsScreen> {
   Widget build(BuildContext context) {
     final state = AppState.instance;
     final p = state.palette;
+    final filtered = _filteredLetters;
     final info = state.getGuide(_selectedLetter);
     final isLearned = state.isLearned(_selectedLetter);
-    final index = LetterInfo.alphabets.indexOf(_selectedLetter) + 1;
+    final index = filtered.indexOf(_selectedLetter) + 1;
+    final singleCount = LetterInfo.alphabets
+        .where((ch) => state.getGuide(ch).handCount == 1)
+        .length;
+    final twoCount = LetterInfo.alphabets.length - singleCount;
 
     return Scaffold(
       backgroundColor: p.background,
@@ -148,13 +181,39 @@ class _LetterCardsScreenState extends State<LetterCardsScreen> {
                           border: Border.all(color: p.border),
                         ),
                         child: Text(
-                          '$index / ${LetterInfo.alphabets.length}',
+                          '$index / ${filtered.length}',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: p.muted,
                           ),
                         ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // Tek El / Çift El Filtre Çubuğu
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+                  child: Row(
+                    children: [
+                      _filterChip(
+                        filter: _HandFilter.all,
+                        label: 'Tümü (${LetterInfo.alphabets.length})',
+                        p: p,
+                      ),
+                      const SizedBox(width: 8),
+                      _filterChip(
+                        filter: _HandFilter.single,
+                        label: 'Tek El ($singleCount)',
+                        p: p,
+                      ),
+                      const SizedBox(width: 8),
+                      _filterChip(
+                        filter: _HandFilter.two,
+                        label: 'Çift El ($twoCount)',
+                        p: p,
                       ),
                     ],
                   ),
@@ -247,17 +306,22 @@ class _LetterCardsScreenState extends State<LetterCardsScreen> {
                                 child: Container(
                                   width: double.infinity,
                                   decoration: BoxDecoration(
-                                    color: p.background,
+                                    color: info.assetPath != null
+                                        ? const Color(0xFFF4F6FB)
+                                        : p.background,
                                     borderRadius: BorderRadius.circular(24),
                                     border: Border.all(color: p.border),
                                   ),
                                   child: info.assetPath != null
                                       ? ClipRRect(
                                           borderRadius:
-                                              BorderRadius.circular(24),
-                                          child: Image.asset(
-                                            info.assetPath!,
-                                            fit: BoxFit.contain,
+                                              BorderRadius.circular(23),
+                                          child: Padding(
+                                            padding: const EdgeInsets.all(8),
+                                            child: Image.asset(
+                                              info.assetPath!,
+                                              fit: BoxFit.contain,
+                                            ),
                                           ),
                                         )
                                       : Column(
@@ -389,6 +453,7 @@ class _LetterCardsScreenState extends State<LetterCardsScreen> {
                                   ),
                                   const SizedBox(width: 12),
                                   Expanded(
+                                    flex: 5,
                                     child: GestureDetector(
                                       onTap: () {
                                         Navigator.of(context).pop();
@@ -400,28 +465,37 @@ class _LetterCardsScreenState extends State<LetterCardsScreen> {
                                         ),
                                         alignment: Alignment.center,
                                         decoration: BoxDecoration(
-                                          color: p.accent,
+                                          gradient: p.primaryGradient,
                                           borderRadius:
                                               BorderRadius.circular(18),
                                           boxShadow: [
                                             BoxShadow(
-                                              color: Color.lerp(
-                                                    p.accent,
-                                                    Colors.black,
-                                                    0.3,
-                                                  ) ??
-                                                  p.accent,
-                                              offset: const Offset(0, 4),
+                                              color: p.accent
+                                                  .withValues(alpha: 0.35),
+                                              blurRadius: 14,
+                                              offset: const Offset(0, 6),
                                             ),
                                           ],
                                         ),
-                                        child: Text(
-                                          '◎ Pratik Yap',
-                                          style: TextStyle(
-                                            fontSize: 13.5,
-                                            fontWeight: FontWeight.w700,
-                                            color: p.accentText,
-                                          ),
+                                        child: const Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          children: [
+                                            Icon(
+                                              Icons.camera_alt_rounded,
+                                              size: 17,
+                                              color: Colors.white,
+                                            ),
+                                            SizedBox(width: 6),
+                                            Text(
+                                              'Kamerada Dene',
+                                              style: TextStyle(
+                                                fontSize: 13.5,
+                                                fontWeight: FontWeight.w800,
+                                                color: Colors.white,
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ),
                                     ),
@@ -447,10 +521,10 @@ class _LetterCardsScreenState extends State<LetterCardsScreen> {
                       child: ListView.separated(
                         controller: _stripController,
                         scrollDirection: Axis.horizontal,
-                        itemCount: LetterInfo.alphabets.length,
+                        itemCount: filtered.length,
                         separatorBuilder: (_, __) => const SizedBox(width: 8),
                         itemBuilder: (context, idx) {
-                          final ch = LetterInfo.alphabets[idx];
+                          final ch = filtered[idx];
                           final active = ch == _selectedLetter;
                           final learned = state.isLearned(ch);
                           return InkWell(
@@ -493,6 +567,42 @@ class _LetterCardsScreenState extends State<LetterCardsScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _filterChip({
+    required _HandFilter filter,
+    required String label,
+    required AppPalette p,
+  }) {
+    final selected = _filter == filter;
+    return Expanded(
+      child: InkWell(
+        key: ValueKey('letter_filter_${filter.name}'),
+        onTap: () => _setFilter(filter),
+        borderRadius: BorderRadius.circular(14),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            gradient: selected ? p.primaryGradient : null,
+            color: selected ? null : p.surface,
+            borderRadius: BorderRadius.circular(14),
+            border: selected ? null : Border.all(color: p.border),
+          ),
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+              color: selected ? Colors.white : p.muted,
+            ),
+          ),
+        ),
       ),
     );
   }

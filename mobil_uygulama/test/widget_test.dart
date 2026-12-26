@@ -6,6 +6,7 @@ import 'package:mobil_uygulama/main.dart';
 import 'package:mobil_uygulama/models/letter_info.dart';
 import 'package:mobil_uygulama/providers/app_state.dart';
 import 'package:mobil_uygulama/screens/home_screen.dart';
+import 'package:mobil_uygulama/screens/letter_cards_screen.dart';
 import 'package:mobil_uygulama/services/image_converter.dart';
 import 'package:mobil_uygulama/services/onnx_inference_service.dart';
 
@@ -132,6 +133,37 @@ void main() {
 
     expect(AppState.instance.activeLetter, 'K');
     expect(openedPractice, isTrue);
+
+    AppState.instance.setActiveLetter(prevLetter);
+  });
+
+  testWidgets('LetterCardsScreen tek el / cift el filtresini uygular',
+      (WidgetTester tester) async {
+    final prevLetter = AppState.instance.activeLetter;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LetterCardsScreen(
+          initialLetter: 'A',
+          onPracticeLetter: (_) {},
+        ),
+      ),
+    );
+
+    expect(find.text('1 / 23'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('letter_filter_single')));
+    await tester.pumpAndSettle();
+
+    // Tek el filtresinde 7 harf (C, I, J, L, O, U, V) ve ilk harf C secili olmali
+    expect(find.text('1 / 7'), findsOneWidget);
+    expect(AppState.instance.activeLetter, 'C');
+
+    await tester.tap(find.byKey(const ValueKey('letter_filter_two')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 / 16'), findsOneWidget);
+    expect(AppState.instance.activeLetter, 'A');
 
     AppState.instance.setActiveLetter(prevLetter);
   });
