@@ -1,9 +1,11 @@
 import 'dart:typed_data';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:mobil_uygulama/main.dart';
 import 'package:mobil_uygulama/models/letter_info.dart';
 import 'package:mobil_uygulama/providers/app_state.dart';
+import 'package:mobil_uygulama/screens/home_screen.dart';
 import 'package:mobil_uygulama/services/image_converter.dart';
 import 'package:mobil_uygulama/services/onnx_inference_service.dart';
 
@@ -101,5 +103,36 @@ void main() {
     expect(find.text('TİD Asistanı'), findsOneWidget);
     // SplashScreen zamanlayıcısının test sonunda açık kalmaması için ilerlet
     await tester.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('HomeScreen 23 harf izgarasini gosterir ve harfe basinca pratigi acar',
+      (WidgetTester tester) async {
+    final prevLetter = AppState.instance.activeLetter;
+    bool openedPractice = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: HomeScreen(
+            onOpenPractice: () => openedPractice = true,
+            onOpenSettings: () {},
+          ),
+        ),
+      ),
+    );
+
+    for (final ch in LetterInfo.alphabets) {
+      expect(find.byKey(ValueKey('home_letter_$ch')), findsOneWidget);
+    }
+
+    final targetFinder = find.byKey(const ValueKey('home_letter_K'));
+    await tester.ensureVisible(targetFinder);
+    await tester.tap(targetFinder);
+    await tester.pump();
+
+    expect(AppState.instance.activeLetter, 'K');
+    expect(openedPractice, isTrue);
+
+    AppState.instance.setActiveLetter(prevLetter);
   });
 }

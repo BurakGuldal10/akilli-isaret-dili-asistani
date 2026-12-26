@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/app_theme.dart';
+import '../models/letter_info.dart';
 import '../providers/app_state.dart';
 import 'completed_letters_screen.dart';
 import 'letter_cards_screen.dart';
@@ -191,6 +192,11 @@ class HomeScreen extends StatelessWidget {
 
                 const SizedBox(height: 18),
 
+                // Kompakt 23 Harflik İlerleme Izgarası
+                _buildAlphabetGrid(state, p),
+
+                const SizedBox(height: 18),
+
                 // Tema Uyumlu Eylem Paneli
                 Container(
                   width: double.infinity,
@@ -288,6 +294,150 @@ class HomeScreen extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildAlphabetGrid(AppState state, AppPalette p) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: p.panelBg,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: p.panelBorder),
+        boxShadow: p.cardShadow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Alfabe İlerlemesi',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.2,
+                  color: p.text,
+                ),
+              ),
+              Row(
+                children: [
+                  _legendDot(color: p.success, label: 'Öğrenildi', muted: p.muted),
+                  const SizedBox(width: 10),
+                  _legendDot(color: p.accent, label: 'Aktif', muted: p.muted),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Kamerada pratik yapmak için bir harfe dokun',
+            style: TextStyle(
+              fontSize: 11.5,
+              color: p.muted,
+            ),
+          ),
+          const SizedBox(height: 12),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: LetterInfo.alphabets.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 8,
+              mainAxisSpacing: 6,
+              crossAxisSpacing: 6,
+              childAspectRatio: 1.0,
+            ),
+            itemBuilder: (_, idx) {
+              final ch = LetterInfo.alphabets[idx];
+              final isActive = ch == state.activeLetter;
+              final isLearned = state.isLearned(ch);
+
+              return InkWell(
+                key: ValueKey('home_letter_$ch'),
+                onTap: () {
+                  state.setActiveLetter(ch);
+                  onOpenPractice();
+                },
+                borderRadius: BorderRadius.circular(11),
+                child: Container(
+                  decoration: BoxDecoration(
+                    gradient: isActive ? p.primaryGradient : null,
+                    color: isActive
+                        ? null
+                        : (isLearned ? p.successSoft : p.surfaceAlt),
+                    borderRadius: BorderRadius.circular(11),
+                    border: Border.all(
+                      color: isActive
+                          ? p.accent
+                          : isLearned
+                              ? p.success.withValues(alpha: p.isDark ? 0.55 : 0.45)
+                              : p.border,
+                    ),
+                  ),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Text(
+                        ch,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight:
+                              (isActive || isLearned) ? FontWeight.w800 : FontWeight.w600,
+                          color: isActive
+                              ? Colors.white
+                              : (isLearned ? p.success : p.muted),
+                        ),
+                      ),
+                      if (isLearned && !isActive)
+                        Positioned(
+                          right: 3,
+                          top: 3,
+                          child: Container(
+                            width: 5,
+                            height: 5,
+                            decoration: BoxDecoration(
+                              color: p.success,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _legendDot({
+    required Color color,
+    required String label,
+    required Color muted,
+  }) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 10.5,
+            fontWeight: FontWeight.w600,
+            color: muted,
+          ),
+        ),
+      ],
     );
   }
 
