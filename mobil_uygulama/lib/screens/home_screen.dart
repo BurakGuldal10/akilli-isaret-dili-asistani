@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/app_theme.dart';
 import '../models/letter_info.dart';
+import '../models/word_practice.dart';
 import '../providers/app_state.dart';
 import 'completed_letters_screen.dart';
 import 'letter_cards_screen.dart';
@@ -248,6 +249,17 @@ class HomeScreen extends StatelessWidget {
                           );
                         },
                       ),
+                      Divider(height: 24, color: p.border),
+                      _panelActionRow(
+                        key: const ValueKey('home_word_practice_btn'),
+                        p: p,
+                        color: p.success,
+                        icon: Icons.spellcheck_rounded,
+                        title: 'Kısa Kelime Pratiği',
+                        subtitle:
+                            'Mini oyun · ${state.completedWordCount}/${WordPracticeCatalog.challenges.length} kelime',
+                        onTap: () => _showWordPickerSheet(context, state, p),
+                      ),
                       const SizedBox(height: 18),
                       SizedBox(
                         width: double.infinity,
@@ -358,6 +370,7 @@ class HomeScreen extends StatelessWidget {
               return InkWell(
                 key: ValueKey('home_letter_$ch'),
                 onTap: () {
+                  state.exitWordPractice();
                   state.setActiveLetter(ch);
                   onOpenPractice();
                 },
@@ -573,7 +586,184 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
+  void _showWordPickerSheet(
+    BuildContext context,
+    AppState state,
+    AppPalette p,
+  ) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) => Container(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(ctx).size.height * 0.72,
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        decoration: BoxDecoration(
+          color: p.panelBg,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          border: Border.all(color: p.panelBorder),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: p.border,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Kısa Kelime Pratiği',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: p.text,
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: p.successSoft,
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    child: Text(
+                      '${state.completedWordCount}/${WordPracticeCatalog.challenges.length}',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: p.success,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Bir kelime seç, harfleri kamerada sırayla göster',
+                style: TextStyle(fontSize: 12, color: p.muted),
+              ),
+              const SizedBox(height: 14),
+              Flexible(
+                child: GridView.builder(
+                  shrinkWrap: true,
+                  itemCount: WordPracticeCatalog.challenges.length,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    mainAxisSpacing: 10,
+                    crossAxisSpacing: 10,
+                    childAspectRatio: 2.05,
+                  ),
+                  itemBuilder: (_, idx) {
+                    final challenge = WordPracticeCatalog.challenges[idx];
+                    final completed = state.isWordCompleted(challenge.word);
+
+                    return InkWell(
+                      key: ValueKey('word_option_${challenge.word}'),
+                      onTap: () {
+                        Navigator.of(ctx).pop();
+                        state.startWordPractice(challenge);
+                        onOpenPractice();
+                      },
+                      borderRadius: BorderRadius.circular(18),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: completed ? p.successSoft : p.surfaceAlt,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: completed
+                                ? p.success.withValues(alpha: 0.5)
+                                : p.border,
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  challenge.word,
+                                  style: TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 1.0,
+                                    color: p.text,
+                                  ),
+                                ),
+                                completed
+                                    ? Icon(
+                                        Icons.check_circle_rounded,
+                                        size: 16,
+                                        color: p.success,
+                                      )
+                                    : Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 7,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: p.accentSoft,
+                                          borderRadius:
+                                              BorderRadius.circular(99),
+                                        ),
+                                        child: Text(
+                                          challenge.level,
+                                          style: TextStyle(
+                                            fontSize: 9.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: p.accent,
+                                          ),
+                                        ),
+                                      ),
+                              ],
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              challenge.hint,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                color: p.muted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _panelActionRow({
+    Key? key,
     required AppPalette p,
     required Color color,
     required IconData icon,
@@ -582,6 +772,7 @@ class HomeScreen extends StatelessWidget {
     required VoidCallback onTap,
   }) {
     return InkWell(
+      key: key,
       onTap: onTap,
       borderRadius: BorderRadius.circular(18),
       child: Row(

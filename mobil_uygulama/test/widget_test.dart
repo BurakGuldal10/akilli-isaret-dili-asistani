@@ -200,4 +200,39 @@ void main() {
     expect(state.isWordPracticeActive, isFalse);
     state.setActiveLetter(prevLetter);
   });
+
+  testWidgets('HomeScreen kisa kelime seciciyi acar ve secilen kelimeyi baslatir',
+      (WidgetTester tester) async {
+    final prevLetter = AppState.instance.activeLetter;
+    bool openedPractice = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: HomeScreen(
+            onOpenPractice: () => openedPractice = true,
+            onOpenSettings: () {},
+          ),
+        ),
+      ),
+    );
+
+    final btnFinder = find.byKey(const ValueKey('home_word_practice_btn'));
+    await tester.ensureVisible(btnFinder);
+    await tester.tap(btnFinder);
+    await tester.pumpAndSettle();
+
+    final elFinder = find.byKey(const ValueKey('word_option_EL'));
+    expect(elFinder, findsOneWidget);
+    await tester.tap(elFinder);
+    await tester.pumpAndSettle();
+
+    expect(AppState.instance.isWordPracticeActive, isTrue);
+    expect(AppState.instance.activeWordChallenge?.word, 'EL');
+    expect(AppState.instance.activeLetter, 'E');
+    expect(openedPractice, isTrue);
+
+    AppState.instance.exitWordPractice();
+    AppState.instance.setActiveLetter(prevLetter);
+  });
 }
