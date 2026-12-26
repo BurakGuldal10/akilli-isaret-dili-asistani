@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../core/app_theme.dart';
 import '../models/letter_info.dart';
@@ -11,6 +12,9 @@ import '../services/image_converter.dart';
 import '../services/onnx_inference_service.dart';
 import '../services/temp_file_cleaner.dart';
 import '../widgets/camera_permission_dialog.dart';
+
+/// Kamera pratik ekranının çalışma modu (Fotoğraf / MediaPipe Canlı Mod zemini)
+enum _PracticeCaptureMode { photo, live }
 
 /// Canlı Pratik (Kamera) Ekranı: Kullanıcı el fotoğrafı çeker, cihaz içi ONNX modeli tahmin üretir
 class RecognitionScreen extends StatefulWidget {
@@ -43,6 +47,7 @@ class _RecognitionScreenState extends State<RecognitionScreen>
   int? _countdownRemaining;
   Timer? _countdownTimer;
   bool _showMiniGuide = true;
+  _PracticeCaptureMode _captureMode = _PracticeCaptureMode.photo;
 
   @override
   void initState() {
@@ -296,6 +301,9 @@ class _RecognitionScreenState extends State<RecognitionScreen>
       final target = state.activeLetter;
       if (result.meetsThreshold && result.letter == target) {
         state.markLetterLearned(target, accuracy: result.confidencePercent);
+        HapticFeedback.mediumImpact();
+      } else {
+        HapticFeedback.lightImpact();
       }
 
       setState(() {
@@ -901,7 +909,7 @@ class _RecognitionScreenState extends State<RecognitionScreen>
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          // Zamanlayıcı Seçici + Fotoğraf Çek Butonu
+                          // Mod Seçici (Fotoğraf / MediaPipe Canlı Mod) + Çekim Kontrolleri
                           if (isPreviewReady && _cameraError == null)
                             Padding(
                               padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
@@ -910,67 +918,172 @@ class _RecognitionScreenState extends State<RecognitionScreen>
                                   Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      _delayChip(0, 'Anlık', p),
+                                      _modeChip(
+                                        mode: _PracticeCaptureMode.photo,
+                                        icon: Icons.camera_alt_outlined,
+                                        label: 'Fotoğraf',
+                                        p: p,
+                                      ),
                                       const SizedBox(width: 8),
-                                      _delayChip(3, '3 sn', p),
-                                      const SizedBox(width: 8),
-                                      _delayChip(5, '5 sn', p),
+                                      _modeChip(
+                                        mode: _PracticeCaptureMode.live,
+                                        icon: Icons.sensors_rounded,
+                                        label: 'Canlı (MediaPipe)',
+                                        p: p,
+                                      ),
                                     ],
                                   ),
                                   const SizedBox(height: 8),
-                                  SizedBox(
-                                    width: double.infinity,
-                                    height: 48,
-                                    child: FilledButton.icon(
-                                      onPressed: _isPredicting
-                                          ? null
-                                          : _onCapturePressed,
-                                      style: FilledButton.styleFrom(
-                                        backgroundColor:
-                                            _countdownRemaining != null
-                                                ? Colors.redAccent.shade200
-                                                : p.accent,
-                                        foregroundColor: Colors.white,
-                                        disabledBackgroundColor:
-                                            p.accent.withValues(alpha: 0.5),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(16),
+                                  if (_captureMode ==
+                                      _PracticeCaptureMode.photo) ...[
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        _delayChip(0, 'Anlık', p),
+                                        const SizedBox(width: 8),
+                                        _delayChip(3, '3 sn', p),
+                                        const SizedBox(width: 8),
+                                        _delayChip(5, '5 sn', p),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: SizedBox(
+                                            height: 48,
+                                            child: FilledButton.icon(
+                                              onPressed: _isPredicting
+                                                  ? null
+                                                  : _onCapturePressed,
+                                              style: FilledButton.styleFrom(
+                                                backgroundColor:
+                                                    _countdownRemaining != null
+                                                        ? Colors
+                                                            .redAccent.shade200
+                                                        : p.accent,
+                                                foregroundColor: Colors.white,
+                                                disabledBackgroundColor: p
+                                                    .accent
+                                                    .withValues(alpha: 0.5),
+                                                shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(16),
+                                                ),
+                                              ),
+                                              icon: _isPredicting
+                                                  ? const SizedBox(
+                                                      width: 18,
+                                                      height: 18,
+                                                      child:
+                                                          CircularProgressIndicator(
+                                                        strokeWidth: 2,
+                                                        color: Colors.white,
+                                                      ),
+                                                    )
+                                                  : Icon(
+                                                      _countdownRemaining !=
+                                                              null
+                                                          ? Icons.close
+                                                          : (_selectedDelaySeconds >
+                                                                  0
+                                                              ? Icons
+                                                                  .timer_outlined
+                                                              : Icons
+                                                                  .camera_alt_outlined),
+                                                      size: 20,
+                                                    ),
+                                              label: Text(
+                                                _isPredicting
+                                                    ? 'Analiz ediliyor...'
+                                                    : _countdownRemaining !=
+                                                            null
+                                                        ? 'İptal Et ($_countdownRemaining sn)'
+                                                        : _selectedDelaySeconds >
+                                                                0
+                                                            ? '$_selectedDelaySeconds sn Sonra Çek'
+                                                            : 'Fotoğraf Çek',
+                                                style: const TextStyle(
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        if (isMatched) ...[
+                                          const SizedBox(width: 8),
+                                          SizedBox(
+                                            height: 48,
+                                            child: FilledButton.icon(
+                                              onPressed: () {
+                                                HapticFeedback
+                                                    .selectionClick();
+                                                _stepLetter(1);
+                                              },
+                                              style: FilledButton.styleFrom(
+                                                backgroundColor:
+                                                    const Color(0xFF10B981),
+                                                foregroundColor: Colors.white,
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 14,
+                                                ),
+                                                shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(16),
+                                                ),
+                                              ),
+                                              icon: const Icon(
+                                                Icons.arrow_forward_rounded,
+                                                size: 18,
+                                              ),
+                                              label: const Text(
+                                                'Sonraki',
+                                                style: TextStyle(
+                                                  fontSize: 13.5,
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  ] else
+                                    Container(
+                                      width: double.infinity,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 10,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: p.accent.withValues(alpha: 0.18),
+                                        borderRadius: BorderRadius.circular(16),
+                                        border: Border.all(
+                                          color:
+                                              p.accent.withValues(alpha: 0.5),
                                         ),
                                       ),
-                                      icon: _isPredicting
-                                          ? const SizedBox(
-                                              width: 18,
-                                              height: 18,
-                                              child: CircularProgressIndicator(
-                                                strokeWidth: 2,
-                                                color: Colors.white,
+                                      child: Row(
+                                        children: [
+                                          _LiveHoldRingBadge(color: p.accent),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: Text(
+                                              'MediaPipe 21 eklem iskeleti ve sabit tutma halkası entegrasyona hazır. Test için Fotoğraf modunu kullanın.',
+                                              style: TextStyle(
+                                                fontSize: 11.5,
+                                                height: 1.3,
+                                                color: Colors.white
+                                                    .withValues(alpha: 0.9),
                                               ),
-                                            )
-                                          : Icon(
-                                              _countdownRemaining != null
-                                                  ? Icons.close
-                                                  : (_selectedDelaySeconds > 0
-                                                      ? Icons.timer_outlined
-                                                      : Icons
-                                                          .camera_alt_outlined),
-                                              size: 20,
                                             ),
-                                      label: Text(
-                                        _isPredicting
-                                            ? 'Analiz ediliyor...'
-                                            : _countdownRemaining != null
-                                                ? 'İptal Et ($_countdownRemaining sn)'
-                                                : _selectedDelaySeconds > 0
-                                                    ? '$_selectedDelaySeconds sn Sonra Otomatik Çek'
-                                                    : 'Fotoğraf Çek ve Değerlendir',
-                                        style: const TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w600,
-                                        ),
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                  ),
                                 ],
                               ),
                             ),
@@ -1322,6 +1435,52 @@ class _RecognitionScreenState extends State<RecognitionScreen>
     return const SizedBox.shrink();
   }
 
+  Widget _modeChip({
+    required _PracticeCaptureMode mode,
+    required IconData icon,
+    required String label,
+    required AppPalette p,
+  }) {
+    final selected = _captureMode == mode;
+    return InkWell(
+      onTap: () {
+        if (_captureMode == mode) return;
+        HapticFeedback.selectionClick();
+        _cancelCountdown(notify: false);
+        setState(() => _captureMode = mode);
+      },
+      borderRadius: BorderRadius.circular(99),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          gradient: selected ? p.primaryGradient : null,
+          color: selected ? null : Colors.white.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(99),
+          border: Border.all(
+            color: selected
+                ? Colors.white.withValues(alpha: 0.35)
+                : Colors.white.withValues(alpha: 0.16),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: Colors.white),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: Colors.white.withValues(alpha: selected ? 1.0 : 0.78),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _delayChip(int seconds, String label, AppPalette p) {
     final selected = _selectedDelaySeconds == seconds;
     return InkWell(
@@ -1607,4 +1766,35 @@ class _ViewfinderScrimPainter extends CustomPainter {
       oldDelegate.cutoutRect != cutoutRect ||
       oldDelegate.cornerRadius != cornerRadius ||
       oldDelegate.scrimColor != scrimColor;
+}
+
+/// MediaPipe canlı modda sabit tutma (hold-to-confirm) halkası için hazır gösterge
+class _LiveHoldRingBadge extends StatelessWidget {
+  final Color color;
+
+  const _LiveHoldRingBadge({required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 30,
+      height: 30,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          CircularProgressIndicator(
+            value: 0.72,
+            strokeWidth: 2.5,
+            backgroundColor: Colors.white.withValues(alpha: 0.18),
+            valueColor: AlwaysStoppedAnimation<Color>(color),
+          ),
+          const Icon(
+            Icons.pan_tool_alt_outlined,
+            size: 14,
+            color: Colors.white,
+          ),
+        ],
+      ),
+    );
+  }
 }
