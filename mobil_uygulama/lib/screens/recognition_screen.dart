@@ -42,6 +42,7 @@ class _RecognitionScreenState extends State<RecognitionScreen>
   int _selectedDelaySeconds = 3;
   int? _countdownRemaining;
   Timer? _countdownTimer;
+  bool _showMiniGuide = true;
 
   @override
   void initState() {
@@ -572,9 +573,14 @@ class _RecognitionScreenState extends State<RecognitionScreen>
                           Row(
                             children: [
                               _circleAction(
-                                icon: Icons.help_outline,
-                                onTap: () =>
-                                    _showReferenceModal(context, p, info),
+                                icon: _showMiniGuide
+                                    ? Icons.visibility_rounded
+                                    : Icons.help_outline,
+                                active: _showMiniGuide,
+                                activeColor: p.accent,
+                                onTap: () => setState(
+                                  () => _showMiniGuide = !_showMiniGuide,
+                                ),
                               ),
                               const SizedBox(width: 8),
                               _circleAction(
@@ -701,6 +707,22 @@ class _RecognitionScreenState extends State<RecognitionScreen>
                                       ),
                                     ),
                                   ),
+                                // Sağ üstte açılıp kapanabilen mini referans kartı (PiP)
+                                Positioned(
+                                  right: 12,
+                                  top: 8,
+                                  child: AnimatedSwitcher(
+                                    duration:
+                                        const Duration(milliseconds: 200),
+                                    child: _showMiniGuide
+                                        ? _buildMiniReferenceCard(
+                                            context,
+                                            p,
+                                            info,
+                                          )
+                                        : const SizedBox.shrink(),
+                                  ),
+                                ),
                               ],
                             );
                           },
@@ -1167,9 +1189,119 @@ class _RecognitionScreenState extends State<RecognitionScreen>
     );
   }
 
+  Widget _buildMiniReferenceCard(
+    BuildContext context,
+    AppPalette p,
+    LetterInfo info,
+  ) {
+    return GestureDetector(
+      key: ValueKey('pip_${info.letter}'),
+      onTap: () => _showReferenceModal(context, p, info),
+      child: Container(
+        width: 146,
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: const Color(0xFF14161D).withValues(alpha: 0.84),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: p.accent.withValues(alpha: 0.55),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.32),
+              blurRadius: 14,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 24,
+                  height: 24,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    gradient: p.primaryGradient,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    info.letter,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    info.handCount == 1 ? 'Tek El' : 'Çift El',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white.withValues(alpha: 0.9),
+                    ),
+                  ),
+                ),
+                GestureDetector(
+                  onTap: () => setState(() => _showMiniGuide = false),
+                  child: Icon(
+                    Icons.close_rounded,
+                    size: 16,
+                    color: Colors.white.withValues(alpha: 0.65),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            if (info.assetPath != null)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Image.asset(
+                  info.assetPath!,
+                  height: 54,
+                  width: double.infinity,
+                  fit: BoxFit.contain,
+                ),
+              ),
+            if (info.assetPath != null) const SizedBox(height: 6),
+            Text(
+              info.tip,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 10.5,
+                height: 1.32,
+                color: Colors.white.withValues(alpha: 0.8),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Büyütmek için dokun',
+              style: TextStyle(
+                fontSize: 9.5,
+                fontWeight: FontWeight.w600,
+                color: p.accentSecondary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _circleAction({
     required IconData icon,
     required VoidCallback onTap,
+    bool active = false,
+    Color? activeColor,
   }) {
     return InkWell(
       onTap: onTap,
@@ -1178,8 +1310,13 @@ class _RecognitionScreenState extends State<RecognitionScreen>
         width: 36,
         height: 36,
         decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: 0.35),
+          color: active
+              ? (activeColor ?? Colors.white).withValues(alpha: 0.85)
+              : Colors.black.withValues(alpha: 0.35),
           shape: BoxShape.circle,
+          border: active
+              ? Border.all(color: Colors.white.withValues(alpha: 0.4))
+              : null,
         ),
         child: Icon(icon, size: 18, color: Colors.white),
       ),
