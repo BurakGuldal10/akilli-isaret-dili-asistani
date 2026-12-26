@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../core/app_theme.dart';
 import '../models/letter_info.dart';
+import '../models/word_practice.dart';
 import '../providers/app_state.dart';
 import '../services/image_converter.dart';
 import '../services/onnx_inference_service.dart';
@@ -48,6 +49,7 @@ class _RecognitionScreenState extends State<RecognitionScreen>
   Timer? _countdownTimer;
   bool _showMiniGuide = true;
   _PracticeCaptureMode _captureMode = _PracticeCaptureMode.photo;
+  String? _wordStepBanner;
 
   @override
   void initState() {
@@ -299,17 +301,58 @@ class _RecognitionScreenState extends State<RecognitionScreen>
       }
 
       final target = state.activeLetter;
-      if (result.meetsThreshold && result.letter == target) {
+      final matched = result.meetsThreshold && result.letter == target;
+      if (matched) {
         state.markLetterLearned(target, accuracy: result.confidencePercent);
         HapticFeedback.mediumImpact();
       } else {
         HapticFeedback.lightImpact();
       }
 
+      if (matched && state.isWordPracticeActive) {
+        final challenge = state.activeWordChallenge!;
+        final completed = state.recordWordLetterSuccess(
+          accuracy: result.confidencePercent,
+        );
+
+        if (completed) {
+          final scores = List<int>.from(state.wordLetterScores);
+          final avg = state.wordAverageAccuracy;
+          setState(() {
+            _isPredicting = false;
+            _latestPrediction = result;
+            _predictionError = null;
+            _wordStepBanner = null;
+          });
+          if (mounted) {
+            _showWordCompletedDialog(
+              context,
+              state.palette,
+              challenge,
+              scores,
+              avg,
+            );
+          }
+          return;
+        }
+
+        setState(() {
+          _isPredicting = false;
+          _latestPrediction = null;
+          _predictionError = null;
+          _wordStepBanner =
+              '$target doğru (%${result.confidencePercent}) · Sıradaki: ${state.activeLetter}';
+        });
+        return;
+      }
+
       setState(() {
         _isPredicting = false;
         _latestPrediction = result;
         _predictionError = null;
+        if (!matched) {
+          _wordStepBanner = null;
+        }
       });
     } catch (e) {
       if (mounted) {
@@ -373,11 +416,174 @@ class _RecognitionScreenState extends State<RecognitionScreen>
 
   void _selectLetter(String letter) {
     _cancelCountdown(notify: false);
-    AppState.instance.setActiveLetter(letter);
+    final state = AppState.instance;
+    if (state.isWordPracticeActive) {
+      state.exitWordPractice();
+    }
+    state.setActiveLetter(letter);
     setState(() {
       _latestPrediction = null;
       _predictionError = null;
+      _wordStepBanner = null;
     });
+  }
+
+  void _showWordCompletedDialog(
+    BuildContext context,
+    AppPalette p,
+    WordChallenge challenge,
+    List<int> scores,
+    int avgAccuracy,
+  ) {
+    final bonusXp = challenge.letters.length * 15;
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => Dialog(
+        backgroundColor: const Color(0xFF14161D),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(28),
+          side: BorderSide(color: p.accent.withValues(alpha: 0.45)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 58,
+                height: 58,
+                decoration: BoxDecoration(
+                  gradient: p.primaryGradient,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.emoji_events_rounded,
+                  color: Colors.white,
+                  size: 30,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                '"${challenge.word}" Tamamlandı!',
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Ort. Doğruluk: %$avgAccuracy · +$bonusXp XP',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF6EE7B7),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: WrapAlignment.center,
+                children: [
+                  for (int i = 0; i < challenge.letters.length; i++)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: const Color(0xFF6EE7B7).withValues(alpha: 0.5),
+                        ),
+                      ),
+                      child: Column(
+                        children: [
+                          Text(
+                            challenge.letters[i],
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                          Text(
+                            '%${i < scores.length ? scores[i] : avgAccuracy}',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF6EE7B7),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () {
+                        Navigator.of(ctx).pop();
+                        AppState.instance.exitWordPractice();
+                        setState(() {
+                          _latestPrediction = null;
+                          _wordStepBanner = null;
+                        });
+                      },
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: BorderSide(
+                          color: Colors.white.withValues(alpha: 0.25),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: const Text('Bitir'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: FilledButton.icon(
+                      onPressed: () {
+                        Navigator.of(ctx).pop();
+                        AppState.instance.startNextWordChallenge();
+                        setState(() {
+                          _latestPrediction = null;
+                          _predictionError = null;
+                          _wordStepBanner = null;
+                        });
+                      },
+                      style: FilledButton.styleFrom(
+                        backgroundColor: p.accent,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                      label: const Text(
+                        'Sonraki Kelime',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void _stepLetter(int delta) {
@@ -689,81 +895,92 @@ class _RecognitionScreenState extends State<RecognitionScreen>
                     Container(
                       color: Colors.black.withValues(alpha: 0.55),
                       padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          InkWell(
-                            onTap: () => _showLetterPickerSheet(context, p),
-                            borderRadius: BorderRadius.circular(99),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 9,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.45),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              InkWell(
+                                onTap: () => _showLetterPickerSheet(context, p),
                                 borderRadius: BorderRadius.circular(99),
-                                border: Border.all(
-                                  color: Colors.white.withValues(alpha: 0.22),
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  RichText(
-                                    text: TextSpan(
-                                      children: [
-                                        TextSpan(
-                                          text: 'Hedef: ',
-                                          style: TextStyle(
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.w500,
-                                            color: Colors.white
-                                                .withValues(alpha: 0.88),
-                                          ),
-                                        ),
-                                        TextSpan(
-                                          text: target,
-                                          style: const TextStyle(
-                                            fontSize: 22,
-                                            fontWeight: FontWeight.w800,
-                                            color: Colors.white,
-                                          ),
-                                        ),
-                                      ],
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 9,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.45),
+                                    borderRadius: BorderRadius.circular(99),
+                                    border: Border.all(
+                                      color:
+                                          Colors.white.withValues(alpha: 0.22),
                                     ),
                                   ),
-                                  const SizedBox(width: 6),
-                                  Icon(
-                                    Icons.keyboard_arrow_down_rounded,
-                                    size: 20,
-                                    color: Colors.white.withValues(alpha: 0.85),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      RichText(
+                                        text: TextSpan(
+                                          children: [
+                                            TextSpan(
+                                              text: 'Hedef: ',
+                                              style: TextStyle(
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.w500,
+                                                color: Colors.white
+                                                    .withValues(alpha: 0.88),
+                                              ),
+                                            ),
+                                            TextSpan(
+                                              text: target,
+                                              style: const TextStyle(
+                                                fontSize: 22,
+                                                fontWeight: FontWeight.w800,
+                                                color: Colors.white,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Icon(
+                                        Icons.keyboard_arrow_down_rounded,
+                                        size: 20,
+                                        color: Colors.white
+                                            .withValues(alpha: 0.85),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              Row(
+                                children: [
+                                  _circleAction(
+                                    icon: _showMiniGuide
+                                        ? Icons.visibility_rounded
+                                        : Icons.help_outline,
+                                    active: _showMiniGuide,
+                                    activeColor: p.accent,
+                                    onTap: () => setState(
+                                      () => _showMiniGuide = !_showMiniGuide,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  _circleAction(
+                                    icon: Icons.cameraswitch_outlined,
+                                    onTap: () => state.setUseFrontCamera(
+                                      !state.useFrontCamera,
+                                    ),
                                   ),
                                 ],
                               ),
-                            ),
-                          ),
-                          Row(
-                            children: [
-                              _circleAction(
-                                icon: _showMiniGuide
-                                    ? Icons.visibility_rounded
-                                    : Icons.help_outline,
-                                active: _showMiniGuide,
-                                activeColor: p.accent,
-                                onTap: () => setState(
-                                  () => _showMiniGuide = !_showMiniGuide,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              _circleAction(
-                                icon: Icons.cameraswitch_outlined,
-                                onTap: () => state.setUseFrontCamera(
-                                  !state.useFrontCamera,
-                                ),
-                              ),
                             ],
                           ),
+                          if (state.isWordPracticeActive) ...[
+                            const SizedBox(height: 8),
+                            _buildWordProgressStrip(state, p),
+                          ],
                         ],
                       ),
                     ),
@@ -1509,6 +1726,111 @@ class _RecognitionScreenState extends State<RecognitionScreen>
             color: Colors.white.withValues(alpha: selected ? 1.0 : 0.85),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildWordProgressStrip(AppState state, AppPalette p) {
+    final challenge = state.activeWordChallenge!;
+    final letters = challenge.letters;
+    final currentIdx = state.wordLetterIndex;
+
+    return Container(
+      key: const ValueKey('word_progress_strip'),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: p.accent.withValues(alpha: 0.45)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Text(
+                'KELİME',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.7,
+                  color: Colors.white.withValues(alpha: 0.72),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (int i = 0; i < letters.length; i++)
+                      Container(
+                        width: 28,
+                        height: 28,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          gradient: i == currentIdx ? p.primaryGradient : null,
+                          color: i < currentIdx
+                              ? const Color(0xFF10B981)
+                              : (i > currentIdx
+                                  ? Colors.white.withValues(alpha: 0.10)
+                                  : null),
+                          borderRadius: BorderRadius.circular(9),
+                          border: Border.all(
+                            color: i == currentIdx
+                                ? Colors.white.withValues(alpha: 0.6)
+                                : Colors.transparent,
+                          ),
+                        ),
+                        child: Text(
+                          letters[i],
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                            color: i <= currentIdx
+                                ? Colors.white
+                                : Colors.white.withValues(alpha: 0.65),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              InkWell(
+                onTap: () {
+                  state.exitWordPractice();
+                  setState(() {
+                    _latestPrediction = null;
+                    _wordStepBanner = null;
+                  });
+                },
+                borderRadius: BorderRadius.circular(99),
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Icon(
+                    Icons.close_rounded,
+                    size: 18,
+                    color: Colors.white.withValues(alpha: 0.78),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (_wordStepBanner != null) ...[
+            const SizedBox(height: 6),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                _wordStepBanner!,
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF6EE7B7),
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
