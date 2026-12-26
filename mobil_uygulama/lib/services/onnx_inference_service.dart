@@ -95,11 +95,69 @@ class OnnxInferenceService extends ChangeNotifier {
     double confidenceThreshold = 0.55,
     bool useSmoothing = true,
   }) async {
+    return predictBest(
+      [inputTensorData],
+      confidenceThreshold: confidenceThreshold,
+      useSmoothing: useSmoothing,
+    );
+  }
+
+  /// Birden fazla aday tensör (ör. ön kamera aynalı + aynasız) üzerinde tahmin
+  /// çalıştırır ve en yüksek olasılıklı (confidence) sonucu döndürür.
+  Future<PredictionResult?> predictBest(
+    List<Float32List> candidates, {
+    double confidenceThreshold = 0.55,
+    bool useSmoothing = false,
+  }) async {
+    if (candidates.isEmpty) return null;
+
     if (!_isLoaded || _session == null) {
       final ok = await initialize();
       if (!ok || _session == null) return null;
     }
 
+    List<double>? bestProbabilities;
+    double bestRawConfidence = -1.0;
+
+    for (final candidate in candidates) {
+      final probs = await _inferProbabilities(candidate);
+      if (probs == null || probs.isEmpty) continue;
+
+      double candidateMax = probs[0];
+      for (int i = 1; i < probs.length; i++) {
+        if (probs[i] > candidateMax) {
+          candidateMax = probs[i];
+        }
+      }
+
+      if (candidateMax > bestRawConfidence) {
+        bestRawConfidence = candidateMax;
+        bestProbabilities = probs;
+      }
+    }
+
+    if (bestProbabilities == null) return null;
+
+    final scores =
+        useSmoothing ? _applySmoothing(bestProbabilities) : bestProbabilities;
+
+    int bestIndex = 0;
+    double bestScore = scores[0];
+    for (int i = 1; i < scores.length; i++) {
+      if (scores[i] > bestScore) {
+        bestScore = scores[i];
+        bestIndex = i;
+      }
+    }
+
+    return PredictionResult(
+      letter: _labels[bestIndex],
+      confidence: bestScore,
+      meetsThreshold: bestScore >= confidenceThreshold,
+    );
+  }
+
+  Future<List<double>?> _inferProbabilities(Float32List inputTensorData) async {
     OrtValue? inputTensor;
     Map<String, OrtValue>? outputs;
 
@@ -118,24 +176,7 @@ class OnnxInferenceService extends ChangeNotifier {
         return null;
       }
 
-      final probabilities = _softmax(logits);
-      final scores =
-          useSmoothing ? _applySmoothing(probabilities) : probabilities;
-
-      int bestIndex = 0;
-      double bestScore = scores[0];
-      for (int i = 1; i < scores.length; i++) {
-        if (scores[i] > bestScore) {
-          bestScore = scores[i];
-          bestIndex = i;
-        }
-      }
-
-      return PredictionResult(
-        letter: _labels[bestIndex],
-        confidence: bestScore,
-        meetsThreshold: bestScore >= confidenceThreshold,
-      );
+      return _softmax(logits);
     } catch (e) {
       debugPrint('ONNX tahmin hatası: $e');
       return null;

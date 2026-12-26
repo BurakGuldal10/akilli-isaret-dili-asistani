@@ -13,6 +13,15 @@ const List<double> _std = [0.229, 0.224, 0.225];
 Float32List imageToNchwTensor(
   img.Image source, {
   double cropFraction = 0.72,
+  bool mirrorHorizontal = false,
+}) {
+  final resized = _cropAndResizeToModelInput(source, cropFraction: cropFraction);
+  return _resizedImageToNchwTensor(resized, mirrorHorizontal: mirrorHorizontal);
+}
+
+img.Image _cropAndResizeToModelInput(
+  img.Image source, {
+  double cropFraction = 0.72,
 }) {
   final int minSide = source.width < source.height ? source.width : source.height;
   final int cropSize =
@@ -28,8 +37,7 @@ Float32List imageToNchwTensor(
     height: cropSize,
   );
 
-  final resized = (cropped.width == kModelInputSize &&
-          cropped.height == kModelInputSize)
+  return (cropped.width == kModelInputSize && cropped.height == kModelInputSize)
       ? cropped
       : img.copyResize(
           cropped,
@@ -37,14 +45,20 @@ Float32List imageToNchwTensor(
           height: kModelInputSize,
           interpolation: img.Interpolation.linear,
         );
+}
 
+Float32List _resizedImageToNchwTensor(
+  img.Image resized, {
+  bool mirrorHorizontal = false,
+}) {
   const int channelStride = kModelInputSize * kModelInputSize;
   final tensor = Float32List(3 * channelStride);
 
   for (int y = 0; y < kModelInputSize; y++) {
     final int rowOffset = y * kModelInputSize;
     for (int x = 0; x < kModelInputSize; x++) {
-      final pixel = resized.getPixel(x, y);
+      final int srcX = mirrorHorizontal ? (kModelInputSize - 1 - x) : x;
+      final pixel = resized.getPixel(srcX, y);
       final int idx = rowOffset + x;
 
       final double r = pixel.r / 255.0;
@@ -63,17 +77,55 @@ Float32List imageToNchwTensor(
 /// Web veya dosya/bayt tabanlı kamera karelerini (JPEG/PNG)
 /// [1, 3, 224, 224] NCHW Float32List tensörüne dönüştürür.
 Float32List? convertEncodedBytesToTensor(Map<String, dynamic> params) {
+  final candidates = convertEncodedBytesToTensorCandidates({
+    ...params,
+    'includeMirroredCandidate': false,
+  });
+  if (candidates == null || candidates.isEmpty) return null;
+  return candidates.first;
+}
+
+/// Kodlanmış kamera fotoğrafını tek decode ile kırpıp 224x224 NCHW tensör(ler)ine
+/// dönüştürür.
+///
+/// - `mirrorHorizontal`: Birincil tensörün yatay aynalanıp aynalanmayacağı
+///   (ön kamera için `true` önerilir).
+/// - `includeMirroredCandidate`: `true` ise cihazlar arası ön kamera aynalama
+///   farklarını (bazı Android/iOS cihazların aynalı/aynasız kayıt farkı)
+///   gidermek için karşıt yönlü ikinci bir tensör de döndürür.
+List<Float32List>? convertEncodedBytesToTensorCandidates(
+  Map<String, dynamic> params,
+) {
   try {
     final Uint8List bytes = params['bytes'] as Uint8List;
     final bool mirrorHorizontal = params['mirrorHorizontal'] as bool? ?? false;
+    final bool includeMirroredCandidate =
+        params['includeMirroredCandidate'] as bool? ?? false;
     final double cropFraction = params['cropFraction'] as double? ?? 0.72;
 
     final decoded = img.decodeImage(bytes);
     if (decoded == null) return null;
 
     final baked = img.bakeOrientation(decoded);
-    final oriented = mirrorHorizontal ? img.flipHorizontal(baked) : baked;
-    return imageToNchwTensor(oriented, cropFraction: cropFraction);
+    final resized = _cropAndResizeToModelInput(
+      baked,
+      cropFraction: cropFraction,
+    );
+
+    final primary = _resizedImageToNchwTensor(
+      resized,
+      mirrorHorizontal: mirrorHorizontal,
+    );
+
+    if (!includeMirroredCandidate) {
+      return [primary];
+    }
+
+    final alternate = _resizedImageToNchwTensor(
+      resized,
+      mirrorHorizontal: !mirrorHorizontal,
+    );
+    return [primary, alternate];
   } catch (_) {
     return null;
   }

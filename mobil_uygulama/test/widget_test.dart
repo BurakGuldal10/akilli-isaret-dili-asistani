@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:mobil_uygulama/main.dart';
@@ -31,6 +32,42 @@ void main() {
     expect(tensor[0], closeTo((1.0 - 0.485) / 0.229, 0.01));
     expect(tensor[224 * 224], closeTo((1.0 - 0.456) / 0.224, 0.01));
     expect(tensor[2 * 224 * 224], closeTo((1.0 - 0.406) / 0.225, 0.01));
+  });
+
+  test('convertEncodedBytesToTensorCandidates ön kamera aynalama ve çift aday üretir', () {
+    // Sol yarısı kırmızı (255,0,0), sağ yarısı mavi (0,0,255) 224x224 görsel
+    final splitImage = img.Image(width: 224, height: 224);
+    for (int y = 0; y < 224; y++) {
+      for (int x = 0; x < 224; x++) {
+        if (x < 112) {
+          splitImage.setPixelRgb(x, y, 255, 0, 0);
+        } else {
+          splitImage.setPixelRgb(x, y, 0, 0, 255);
+        }
+      }
+    }
+    final pngBytes = Uint8List.fromList(img.encodePng(splitImage));
+
+    final candidates = convertEncodedBytesToTensorCandidates({
+      'bytes': pngBytes,
+      'mirrorHorizontal': true,
+      'includeMirroredCandidate': true,
+      'cropFraction': 1.0,
+    });
+
+    expect(candidates, isNotNull);
+    expect(candidates!.length, 2);
+
+    const stride = 224 * 224;
+    // Birincil tensör aynalanmış olduğu için sol üst piksel (0,0) artık mavi olmalı
+    final mirrored = candidates[0];
+    expect(mirrored[0], closeTo((0.0 - 0.485) / 0.229, 0.01)); // R=0
+    expect(mirrored[2 * stride], closeTo((1.0 - 0.406) / 0.225, 0.01)); // B=1
+
+    // İkinci aday aynasız olduğu için sol üst piksel (0,0) kırmızı kalmalı
+    final unmirrored = candidates[1];
+    expect(unmirrored[0], closeTo((1.0 - 0.485) / 0.229, 0.01)); // R=1
+    expect(unmirrored[2 * stride], closeTo((0.0 - 0.406) / 0.225, 0.01)); // B=0
   });
 
   test('AppState güven eşiği 0.30 ile 0.90 arasında sınırlandırılır', () {

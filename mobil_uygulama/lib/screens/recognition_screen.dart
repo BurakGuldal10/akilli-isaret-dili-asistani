@@ -251,19 +251,23 @@ class _RecognitionScreenState extends State<RecognitionScreen>
         unawaited(deleteTempFile(photo.path));
       }
 
+      final isFrontCamera =
+          controller.description.lensDirection == CameraLensDirection.front;
+
       final params = {
         'bytes': bytes,
-        'mirrorHorizontal': false,
+        'mirrorHorizontal': isFrontCamera,
+        'includeMirroredCandidate': isFrontCamera,
         'cropFraction': _cropFraction,
       };
 
-      final tensorData = kIsWeb
-          ? convertEncodedBytesToTensor(params)
-          : await compute(convertEncodedBytesToTensor, params);
+      final tensorCandidates = kIsWeb
+          ? convertEncodedBytesToTensorCandidates(params)
+          : await compute(convertEncodedBytesToTensorCandidates, params);
 
       if (!mounted) return;
 
-      if (tensorData == null) {
+      if (tensorCandidates == null || tensorCandidates.isEmpty) {
         setState(() {
           _isPredicting = false;
           _predictionError = 'Fotoğraf işlenemedi, tekrar deneyin.';
@@ -272,8 +276,8 @@ class _RecognitionScreenState extends State<RecognitionScreen>
       }
 
       final state = AppState.instance;
-      final result = await _onnx.predict(
-        tensorData,
+      final result = await _onnx.predictBest(
+        tensorCandidates,
         confidenceThreshold: state.confidenceThreshold,
         useSmoothing: false,
       );
@@ -507,7 +511,14 @@ class _RecognitionScreenState extends State<RecognitionScreen>
                   child: SizedBox(
                     width: controller.value.previewSize?.height ?? 720,
                     height: controller.value.previewSize?.width ?? 1280,
-                    child: CameraPreview(controller),
+                    child: (kIsWeb &&
+                            controller.description.lensDirection ==
+                                CameraLensDirection.front)
+                        ? Transform.flip(
+                            flipX: true,
+                            child: CameraPreview(controller),
+                          )
+                        : CameraPreview(controller),
                   ),
                 ),
 
