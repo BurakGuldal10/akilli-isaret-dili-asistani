@@ -126,6 +126,16 @@ class _RecognitionScreenState extends State<RecognitionScreen>
     }
 
     var status = await Permission.camera.status;
+    if (status.isRestricted) {
+      if (mounted) {
+        setState(() {
+          _permissionPermanentlyDenied = true;
+          _cameraError =
+              'Kamera erişimi cihaz kısıtlamaları tarafından engellenmiş.';
+        });
+      }
+      return;
+    }
     if (!status.isGranted) {
       if (!mounted) return;
       final allow = await CameraPermissionDialog.show(context, state.palette);
@@ -195,13 +205,21 @@ class _RecognitionScreenState extends State<RecognitionScreen>
 
       await _disposeController();
 
+      final isIos = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
       final controller = CameraController(
         selected,
         ResolutionPreset.medium,
         enableAudio: false,
+        imageFormatGroup:
+            isIos ? ImageFormatGroup.bgra8888 : ImageFormatGroup.yuv420,
       );
 
       await controller.initialize();
+      if (isIos) {
+        try {
+          await controller.lockCaptureOrientation(DeviceOrientation.portraitUp);
+        } catch (_) {}
+      }
       if (!mounted) {
         await controller.dispose();
         return;
