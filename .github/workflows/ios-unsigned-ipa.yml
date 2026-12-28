@@ -1,0 +1,62 @@
+name: Build Unsigned iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - mobil
+    paths:
+      - 'mobil_uygulama/**'
+      - '.github/workflows/ios-unsigned-ipa.yml'
+
+jobs:
+  build-ios-ipa:
+    name: Build Unsigned IPA (iOS 16+)
+    runs-on: macos-latest
+    timeout-minutes: 35
+
+    defaults:
+      run:
+        working-directory: mobil_uygulama
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Enable Swift Package Manager for flutter_onnxruntime
+        run: |
+          flutter config --enable-swift-package-manager
+          flutter --version
+
+      - name: Install Flutter dependencies
+        run: flutter pub get
+
+      - name: Run Flutter static analysis and unit tests
+        run: |
+          flutter analyze
+          flutter test
+
+      - name: Build unsigned iOS Runner.app
+        run: flutter build ios --release --no-codesign
+
+      - name: Package unsigned IPA for Sideloadly / AltStore
+        run: |
+          rm -rf build/ios/ipa_unsigned
+          mkdir -p build/ios/ipa_unsigned/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ios/ipa_unsigned/Payload/Runner.app
+          cd build/ios/ipa_unsigned
+          zip -r -y tid_asistani_unsigned.ipa Payload
+          ls -lh tid_asistani_unsigned.ipa
+
+      - name: Upload Unsigned IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tid-asistani-unsigned-ipa
+          path: mobil_uygulama/build/ios/ipa_unsigned/tid_asistani_unsigned.ipa
+          retention-days: 14
