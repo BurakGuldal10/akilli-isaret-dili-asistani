@@ -8,6 +8,7 @@ import 'package:mobil_uygulama/models/word_practice.dart';
 import 'package:mobil_uygulama/providers/app_state.dart';
 import 'package:mobil_uygulama/screens/home_screen.dart';
 import 'package:mobil_uygulama/screens/letter_cards_screen.dart';
+import 'package:mobil_uygulama/services/hand_landmarker_service.dart';
 import 'package:mobil_uygulama/services/image_converter.dart';
 import 'package:mobil_uygulama/services/onnx_inference_service.dart';
 
@@ -234,5 +235,95 @@ void main() {
 
     AppState.instance.exitWordPractice();
     AppState.instance.setActiveLetter(prevLetter);
+  });
+
+  test('HandLandmarksResult 1 ve 2 el icin normalize vektor ve kutu uretir', () {
+    List<HandLandmarkPoint> makeHand(double ox, double oy) {
+      return List.generate(
+        21,
+        (i) => HandLandmarkPoint(
+          x: ox + (i / 20.0) * 0.2,
+          y: oy + (i / 20.0) * 0.3,
+          confidence: 0.9,
+        ),
+      );
+    }
+
+    final single = HandLandmarksResult(
+      hands: [DetectedHand(points: makeHand(0.2, 0.3))],
+      imageWidth: 720,
+      imageHeight: 1280,
+    );
+    final singleVec = single.toNormalizedFeatureVector();
+    expect(singleVec.length, 42);
+    expect(singleVec.first, closeTo(0.0, 1e-6));
+    expect(singleVec[1], closeTo(0.0, 1e-6));
+    expect(singleVec[singleVec.length - 2], closeTo(1.0, 1e-6));
+    expect(singleVec.last, closeTo(1.0, 1e-6));
+
+    final singleBox = single.combinedBoundingBox!;
+    expect(singleBox.left, closeTo(0.2, 1e-5));
+    expect(singleBox.top, closeTo(0.3, 1e-5));
+    expect(singleBox.right, closeTo(0.4, 1e-5));
+    expect(singleBox.bottom, closeTo(0.6, 1e-5));
+
+    final dual = HandLandmarksResult(
+      hands: [
+        DetectedHand(points: makeHand(0.1, 0.2)),
+        DetectedHand(points: makeHand(0.5, 0.4)),
+      ],
+      imageWidth: 720,
+      imageHeight: 1280,
+    );
+    final dualVec = dual.toNormalizedFeatureVector();
+    expect(dualVec.length, 84);
+    final dualBox = dual.combinedBoundingBox!;
+    expect(dualBox.left, closeTo(0.1, 1e-5));
+    expect(dualBox.top, closeTo(0.2, 1e-5));
+    expect(dualBox.right, closeTo(0.7, 1e-5));
+    expect(dualBox.bottom, closeTo(0.7, 1e-5));
+  });
+
+  test('convertLiveFrameToHandCropTensorCandidates el kutusunu kirpip 2 aday uretir', () {
+    const int w = 120;
+    const int h = 160;
+    const int bytesPerRow = w * 4;
+    final bgra = Uint8List(h * bytesPerRow);
+
+    for (int y = 0; y < h; y++) {
+      for (int x = 0; x < w; x++) {
+        final idx = y * bytesPerRow + x * 4;
+        final isTopLeftRed = x < 48 && y < 48;
+        // BGRA sırası
+        bgra[idx] = isTopLeftRed ? 0 : 255; // B
+        bgra[idx + 1] = 0; // G
+        bgra[idx + 2] = isTopLeftRed ? 255 : 0; // R
+        bgra[idx + 3] = 255; // A
+      }
+    }
+
+    final candidates = convertLiveFrameToHandCropTensorCandidates({
+      'isBgra': true,
+      'bgraBytes': bgra,
+      'bytesPerRow': bytesPerRow,
+      'width': w,
+      'height': h,
+      'boxLeft': 0.0,
+      'boxTop': 0.0,
+      'boxRight': 0.25,
+      'boxBottom': 0.18,
+      'paddingRatio': 0.2,
+      'includeMirroredCandidate': true,
+    });
+
+    expect(candidates, isNotNull);
+    expect(candidates!.length, 2);
+
+    const stride = 224 * 224;
+    final primary = candidates[0];
+    // Kırpılan bölge sol üst kırmızı kare içinde olduğu için merkez piksel R≈1, B≈0 olmalı
+    const centerIdx = 112 * 224 + 112;
+    expect(primary[centerIdx], closeTo((1.0 - 0.485) / 0.229, 0.02));
+    expect(primary[2 * stride + centerIdx], closeTo((0.0 - 0.406) / 0.225, 0.02));
   });
 }

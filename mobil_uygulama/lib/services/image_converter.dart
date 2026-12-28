@@ -181,6 +181,113 @@ Float32List? convertCameraFrameToTensorIsolate(Map<String, dynamic> params) {
   }
 }
 
+/// Canlı kamera karesinden tespit edilen el sınırlayıcı kutusunu kenar payıyla
+/// kare olarak kırpar ve `[1, 3, 224, 224]` NCHW tensör aday(lar)ına çevirir.
+List<Float32List>? convertLiveFrameToHandCropTensorCandidates(
+  Map<String, dynamic> params,
+) {
+  try {
+    final bool isBgra = params['isBgra'] as bool? ?? false;
+    final int width = params['width'] as int;
+    final int height = params['height'] as int;
+    final int sensorOrientation = params['sensorOrientation'] as int? ?? 0;
+    final double boxLeft = (params['boxLeft'] as double? ?? 0.1).clamp(0.0, 1.0);
+    final double boxTop = (params['boxTop'] as double? ?? 0.1).clamp(0.0, 1.0);
+    final double boxRight =
+        (params['boxRight'] as double? ?? 0.9).clamp(0.0, 1.0);
+    final double boxBottom =
+        (params['boxBottom'] as double? ?? 0.9).clamp(0.0, 1.0);
+    final double paddingRatio = params['paddingRatio'] as double? ?? 0.32;
+    final bool includeMirroredCandidate =
+        params['includeMirroredCandidate'] as bool? ?? true;
+
+    late img.Image rgbImage;
+    if (isBgra) {
+      final Uint8List bgraBytes = params['bgraBytes'] as Uint8List;
+      final int bytesPerRow = params['bytesPerRow'] as int;
+      rgbImage = _bgraToImage(bgraBytes, width, height, bytesPerRow);
+    } else {
+      final Uint8List yBytes = params['yBytes'] as Uint8List;
+      final Uint8List uBytes = params['uBytes'] as Uint8List;
+      final Uint8List vBytes = params['vBytes'] as Uint8List;
+      final int yRowStride = params['yRowStride'] as int;
+      final int uvRowStride = params['uvRowStride'] as int;
+      final int uvPixelStride = params['uvPixelStride'] as int;
+      rgbImage = _yuv420ToImage(
+        yBytes: yBytes,
+        uBytes: uBytes,
+        vBytes: vBytes,
+        width: width,
+        height: height,
+        yRowStride: yRowStride,
+        uvRowStride: uvRowStride,
+        uvPixelStride: uvPixelStride,
+      );
+    }
+
+    final img.Image oriented;
+    if (isBgra) {
+      // iOS HandLandmarkerChannel ile aynı dikey yönelim (.right == 90 derece saat yönü)
+      oriented = width > height ? img.copyRotate(rgbImage, angle: 90) : rgbImage;
+    } else {
+      oriented = sensorOrientation != 0
+          ? img.copyRotate(rgbImage, angle: sensorOrientation)
+          : rgbImage;
+    }
+
+    final int ow = oriented.width;
+    final int oh = oriented.height;
+    final int minDim = ow < oh ? ow : oh;
+
+    final double leftPx = boxLeft * ow;
+    final double topPx = boxTop * oh;
+    final double rightPx = boxRight * ow;
+    final double bottomPx = boxBottom * oh;
+
+    final double boxW = (rightPx - leftPx).abs();
+    final double boxH = (bottomPx - topPx).abs();
+    final double baseSide = boxW > boxH ? boxW : boxH;
+    final int rawSide = (baseSide * (1.0 + paddingRatio * 2.0)).round();
+    final int cropSide = rawSide.clamp(1, minDim);
+
+    final double centerX = (leftPx + rightPx) / 2.0;
+    final double centerY = (topPx + bottomPx) / 2.0;
+
+    final int offsetX =
+        (centerX - cropSide / 2.0).round().clamp(0, ow - cropSide);
+    final int offsetY =
+        (centerY - cropSide / 2.0).round().clamp(0, oh - cropSide);
+
+    final cropped = img.copyCrop(
+      oriented,
+      x: offsetX,
+      y: offsetY,
+      width: cropSide,
+      height: cropSide,
+    );
+
+    final resized = (cropped.width == kModelInputSize &&
+            cropped.height == kModelInputSize)
+        ? cropped
+        : img.copyResize(
+            cropped,
+            width: kModelInputSize,
+            height: kModelInputSize,
+            interpolation: img.Interpolation.linear,
+          );
+
+    final primary = _resizedImageToNchwTensor(resized, mirrorHorizontal: false);
+    if (!includeMirroredCandidate) {
+      return [primary];
+    }
+
+    final mirrored = _resizedImageToNchwTensor(resized, mirrorHorizontal: true);
+    return [primary, mirrored];
+  } catch (_) {
+    return null;
+  }
+}
+
 img.Image _bgraToImage(
   Uint8List bytes,
   int width,
