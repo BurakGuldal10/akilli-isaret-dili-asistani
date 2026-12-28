@@ -2,7 +2,21 @@
 
 Bu proje **iOS 16.0+** hedefleyecek şekilde yapılandırılmıştır (`flutter_onnxruntime 1.10.0` / ONNX Runtime 1.28.0 gereksinimi).
 
-> Not: Fiziksel iPhone veya `.ipa` derlemesi yalnızca **macOS + Xcode** (veya macOS CI/CD runner) üzerinde yapılabilir.
+> Not: Fiziksel iPhone veya `.ipa` derlemesi macOS + Xcode gerektirir. Mac bilgisayarınız yoksa aşağıdaki **Windows + GitHub Actions + Sideloadly** yöntemini kullanabilirsiniz.
+
+## 0. Mac Olmadan Kurulum (Windows + GitHub Actions + Sideloadly)
+
+1. GitHub reposunda **Actions > Build Unsigned iOS IPA** iş akışını açın (`mobil` dalına her push ile otomatik çalışır veya **Run workflow** ile elle tetiklenebilir).
+2. Derleme bitince **Artifacts** bölümünden `tid-asistani-unsigned-ipa` arşivini indirip içindeki `tid_asistani_unsigned.ipa` dosyasını çıkarın.
+3. Windows bilgisayarınıza resmi **iTunes** (Microsoft Store dışı Apple sürümü) ve **Sideloadly** (`https://sideloadly.io`) kurun.
+4. iPhone'u USB ile bağlayın, telefonda **Bu Bilgisayara Güven** onayını verin.
+5. Sideloadly içinde:
+   - `IPA` alanına `tid_asistani_unsigned.ipa` dosyasını sürükleyin.
+   - `Apple account` alanına Apple ID'nizi yazın ve **Start** butonuna basın.
+6. Kurulum sonrası iPhone'da:
+   - **Ayarlar > Genel > VPN ve Aygıt Yönetimi** bölümünden kendi Apple ID profilinize **Güven** verin.
+   - iOS 16+ için **Ayarlar > Gizlilik ve Güvenlik > Geliştirici Modu** açık olmalıdır.
+7. Not: Ücretsiz Apple ID ile kurulan uygulamalar 7 günde bir Sideloadly üzerinden (Wi-Fi otomatik yenileme destekli) yenilenir.
 
 ## 1. Gereksinimler (macOS)
 
