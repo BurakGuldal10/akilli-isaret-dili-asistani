@@ -2,21 +2,33 @@
 
 Bu proje **iOS 16.0+** hedefleyecek şekilde yapılandırılmıştır (`flutter_onnxruntime 1.10.0` / ONNX Runtime 1.28.0 gereksinimi).
 
-> Not: Fiziksel iPhone veya `.ipa` derlemesi macOS + Xcode gerektirir. Mac bilgisayarınız yoksa aşağıdaki **Windows + GitHub Actions + Sideloadly** yöntemini kullanabilirsiniz.
+> Not: Fiziksel iPhone veya `.ipa` derlemesi macOS + Xcode gerektirir. Mac bilgisayarınız yoksa aşağıdaki **Windows + Codemagic (veya GitHub Actions) + Sideloadly** yöntemini kullanabilirsiniz.
 
-## 0. Mac Olmadan Kurulum (Windows + GitHub Actions + Sideloadly)
+## 0. Mac Olmadan Kurulum (Windows + Bulut Mac Derleme + Sideloadly)
 
-1. GitHub reposunda **Actions > Build Unsigned iOS IPA** iş akışını açın (`mobil` dalına her push ile otomatik çalışır veya **Run workflow** ile elle tetiklenebilir).
-2. Derleme bitince **Artifacts** bölümünden `tid-asistani-unsigned-ipa` arşivini indirip içindeki `tid_asistani_unsigned.ipa` dosyasını çıkarın.
-3. Windows bilgisayarınıza resmi **iTunes** (Microsoft Store dışı Apple sürümü) ve **Sideloadly** (`https://sideloadly.io`) kurun.
-4. iPhone'u USB ile bağlayın, telefonda **Bu Bilgisayara Güven** onayını verin.
-5. Sideloadly içinde:
+### Codemagic (Önerilen — Aylık 500 dk Ücretsiz Mac M2)
+
+1. `https://codemagic.io` adresine GitHub hesabıyla giriş yapın.
+2. **Add application** > `BurakGuldal10/akilli-isaret-dili-asistani` reposunu seçin > **Flutter App (via codemagic.yaml)** seçin.
+3. **Start new build** > dal olarak `mobil`, iş akışı olarak `ios-unsigned-ipa` seçip başlatın.
+4. Derleme tamamlanınca **Artifacts** alanından `tid_asistani_unsigned.ipa` dosyasını indirip aşağıdaki Sideloadly adımlarıyla iPhone'a kurun.
+
+### GitHub Actions Alternatifi
+
+- GitHub reposunda **Actions > Build Unsigned iOS IPA** iş akışını açın (`mobil` dalına her push ile otomatik çalışır veya **Run workflow** ile elle tetiklenebilir).
+- Derleme bitince **Artifacts** bölümünden `tid-asistani-unsigned-ipa` arşivini indirip içindeki `tid_asistani_unsigned.ipa` dosyasını çıkarın.
+
+### Sideloadly ile iPhone'a Kurulum (Windows)
+
+1. Windows bilgisayarınıza resmi **iTunes** (Microsoft Store dışı Apple sürümü) ve **Sideloadly** (`https://sideloadly.io`) kurun.
+2. iPhone'u USB ile bağlayın, telefonda **Bu Bilgisayara Güven** onayını verin.
+3. Sideloadly içinde:
    - `IPA` alanına `tid_asistani_unsigned.ipa` dosyasını sürükleyin.
    - `Apple account` alanına Apple ID'nizi yazın ve **Start** butonuna basın.
-6. Kurulum sonrası iPhone'da:
+4. Kurulum sonrası iPhone'da:
    - **Ayarlar > Genel > VPN ve Aygıt Yönetimi** bölümünden kendi Apple ID profilinize **Güven** verin.
    - iOS 16+ için **Ayarlar > Gizlilik ve Güvenlik > Geliştirici Modu** açık olmalıdır.
-7. Not: Ücretsiz Apple ID ile kurulan uygulamalar 7 günde bir Sideloadly üzerinden (Wi-Fi otomatik yenileme destekli) yenilenir.
+5. Not: Ücretsiz Apple ID ile kurulan uygulamalar 7 günde bir Sideloadly üzerinden (Wi-Fi otomatik yenileme destekli) yenilenir.
 
 ## 1. Gereksinimler (macOS)
 
