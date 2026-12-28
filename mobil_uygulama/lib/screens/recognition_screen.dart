@@ -9,10 +9,12 @@ import '../core/app_theme.dart';
 import '../models/letter_info.dart';
 import '../models/word_practice.dart';
 import '../providers/app_state.dart';
+import '../services/hand_landmarker_service.dart';
 import '../services/image_converter.dart';
 import '../services/onnx_inference_service.dart';
 import '../services/temp_file_cleaner.dart';
 import '../widgets/camera_permission_dialog.dart';
+import '../widgets/hand_skeleton_overlay.dart';
 
 /// Kamera pratik ekranının çalışma modu (Fotoğraf / MediaPipe Canlı Mod zemini)
 enum _PracticeCaptureMode { photo, live }
@@ -50,6 +52,21 @@ class _RecognitionScreenState extends State<RecognitionScreen>
   bool _showMiniGuide = true;
   _PracticeCaptureMode _captureMode = _PracticeCaptureMode.photo;
   String? _wordStepBanner;
+
+  // Canlı 21-eklem el takibi ve sabit tutma (hold-to-confirm) durumu
+  bool _isStreaming = false;
+  bool _isProcessingLiveFrame = false;
+  DateTime _lastLandmarkAt = DateTime.fromMillisecondsSinceEpoch(0);
+  DateTime _lastLiveClassifyAt = DateTime.fromMillisecondsSinceEpoch(0);
+  DateTime _nextAutoAdvanceAllowedAt = DateTime.fromMillisecondsSinceEpoch(0);
+  HandLandmarksResult _liveLandmarks = HandLandmarksResult.empty;
+  DateTime? _holdStartedAt;
+  double _holdProgress = 0.0;
+  bool _liveHoldConfirmed = false;
+  Timer? _autoAdvanceTimer;
+  static const Duration _landmarkThrottle = Duration(milliseconds: 120);
+  static const Duration _classifyThrottle = Duration(milliseconds: 350);
+  static const Duration _holdConfirmDuration = Duration(milliseconds: 1200);
 
   @override
   void initState() {
@@ -105,11 +122,252 @@ class _RecognitionScreenState extends State<RecognitionScreen>
 
   Future<void> _disposeController() async {
     _cancelCountdown(notify: false);
+    _autoAdvanceTimer?.cancel();
+    _autoAdvanceTimer = null;
     _isPredicting = false;
+    _resetLiveState(notify: false);
     final controller = _controller;
     _controller = null;
     if (controller != null) {
+      if (controller.value.isStreamingImages) {
+        try {
+          await controller.stopImageStream();
+        } catch (_) {}
+      }
+      _isStreaming = false;
       await controller.dispose();
+    }
+  }
+
+  void _resetLiveState({bool notify = true}) {
+    _liveLandmarks = HandLandmarksResult.empty;
+    _holdStartedAt = null;
+    _holdProgress = 0.0;
+    _liveHoldConfirmed = false;
+    _onnx.resetSmoothing();
+    if (notify && mounted) {
+      setState(() {});
+    }
+  }
+
+  Future<void> _startLiveStream() async {
+    final controller = _controller;
+    if (controller == null ||
+        !controller.value.isInitialized ||
+        _isStreaming ||
+        controller.value.isStreamingImages ||
+        !HandLandmarkerService.instance.isSupportedPlatform) {
+      return;
+    }
+
+    try {
+      _isStreaming = true;
+      await controller.startImageStream(_onLiveCameraFrame);
+    } catch (_) {
+      _isStreaming = false;
+    }
+  }
+
+  Future<void> _stopLiveStream() async {
+    final controller = _controller;
+    _isStreaming = false;
+    _autoAdvanceTimer?.cancel();
+    _autoAdvanceTimer = null;
+    if (controller != null &&
+        controller.value.isInitialized &&
+        controller.value.isStreamingImages) {
+      try {
+        await controller.stopImageStream();
+      } catch (_) {}
+    }
+    _resetLiveState(notify: false);
+  }
+
+  Future<void> _onLiveCameraFrame(CameraImage image) async {
+    if (_captureMode != _PracticeCaptureMode.live ||
+        _isProcessingLiveFrame ||
+        !mounted ||
+        !widget.isActive) {
+      return;
+    }
+
+    final now = DateTime.now();
+    if (now.difference(_lastLandmarkAt) < _landmarkThrottle) {
+      return;
+    }
+    _lastLandmarkAt = now;
+
+    if (image.planes.isEmpty) return;
+
+    _isProcessingLiveFrame = true;
+    try {
+      final plane = image.planes.first;
+      final landmarks = await HandLandmarkerService.instance.detectFromBgra(
+        bytes: plane.bytes,
+        width: image.width,
+        height: image.height,
+        bytesPerRow: plane.bytesPerRow,
+      );
+
+      if (!mounted || _captureMode != _PracticeCaptureMode.live) {
+        return;
+      }
+
+      if (!landmarks.hasHands) {
+        final hadData = _liveLandmarks.hasHands ||
+            _holdProgress > 0 ||
+            _latestPrediction != null;
+        _liveLandmarks = HandLandmarksResult.empty;
+        _holdStartedAt = null;
+        _holdProgress = 0.0;
+        _liveHoldConfirmed = false;
+        _latestPrediction = null;
+        _onnx.resetSmoothing();
+        if (hadData) {
+          setState(() {});
+        }
+        return;
+      }
+
+      _liveLandmarks = landmarks;
+
+      final canClassify =
+          now.isAfter(_nextAutoAdvanceAllowedAt) &&
+          now.difference(_lastLiveClassifyAt) >= _classifyThrottle &&
+          !_liveHoldConfirmed;
+
+      if (!canClassify) {
+        setState(() {});
+        return;
+      }
+
+      final box = landmarks.combinedBoundingBox;
+      if (box == null) {
+        setState(() {});
+        return;
+      }
+
+      _lastLiveClassifyAt = now;
+
+      if (!_onnx.isLoaded) {
+        final ok = await _onnx.initialize();
+        if (!ok || !mounted) return;
+      }
+
+      final controller = _controller;
+      if (controller == null || !controller.value.isInitialized) return;
+
+      final params = <String, dynamic>{
+        'isBgra': true,
+        'bgraBytes': plane.bytes,
+        'bytesPerRow': plane.bytesPerRow,
+        'width': image.width,
+        'height': image.height,
+        'sensorOrientation': controller.description.sensorOrientation,
+        'boxLeft': box.left,
+        'boxTop': box.top,
+        'boxRight': box.right,
+        'boxBottom': box.bottom,
+        'paddingRatio': 0.32,
+        'includeMirroredCandidate': true,
+      };
+
+      final candidates =
+          await compute(convertLiveFrameToHandCropTensorCandidates, params);
+      if (!mounted ||
+          _captureMode != _PracticeCaptureMode.live ||
+          candidates == null ||
+          candidates.isEmpty) {
+        return;
+      }
+
+      final state = AppState.instance;
+      final result = await _onnx.predictBest(
+        candidates,
+        confidenceThreshold: state.confidenceThreshold,
+        useSmoothing: true,
+      );
+
+      if (!mounted || _captureMode != _PracticeCaptureMode.live || result == null) {
+        return;
+      }
+
+      final target = state.activeLetter;
+      final matched = result.meetsThreshold && result.letter == target;
+      _latestPrediction = result;
+      _predictionError = null;
+
+      if (!matched) {
+        _holdStartedAt = null;
+        _holdProgress = 0.0;
+        setState(() {});
+        return;
+      }
+
+      _holdStartedAt ??= DateTime.now();
+      final elapsedMs =
+          DateTime.now().difference(_holdStartedAt!).inMilliseconds;
+      _holdProgress =
+          (elapsedMs / _holdConfirmDuration.inMilliseconds).clamp(0.0, 1.0);
+
+      if (_holdProgress < 1.0) {
+        setState(() {});
+        return;
+      }
+
+      // Sabit tutma tamamlandı: haptic + öğrenildi + kelime/harf geçişi
+      _liveHoldConfirmed = true;
+      _nextAutoAdvanceAllowedAt =
+          DateTime.now().add(const Duration(milliseconds: 1500));
+      state.markLetterLearned(target, accuracy: result.confidencePercent);
+      HapticFeedback.mediumImpact();
+
+      if (state.isWordPracticeActive) {
+        final challenge = state.activeWordChallenge!;
+        final completed = state.recordWordLetterSuccess(
+          accuracy: result.confidencePercent,
+        );
+        if (completed) {
+          final scores = List<int>.from(state.wordLetterScores);
+          final avg = state.wordAverageAccuracy;
+          _holdStartedAt = null;
+          _holdProgress = 0.0;
+          _liveHoldConfirmed = false;
+          _wordStepBanner = null;
+          setState(() {});
+          _showWordCompletedDialog(
+            context,
+            state.palette,
+            challenge,
+            scores,
+            avg,
+          );
+          return;
+        }
+        _wordStepBanner =
+            '$target doğru (%${result.confidencePercent}) · Sıradaki: ${state.activeLetter}';
+        _holdStartedAt = null;
+        _holdProgress = 0.0;
+        _liveHoldConfirmed = false;
+        _latestPrediction = null;
+        _onnx.resetSmoothing();
+        setState(() {});
+        return;
+      }
+
+      setState(() {});
+      _autoAdvanceTimer?.cancel();
+      _autoAdvanceTimer = Timer(const Duration(milliseconds: 900), () {
+        if (!mounted || _captureMode != _PracticeCaptureMode.live) return;
+        _holdStartedAt = null;
+        _holdProgress = 0.0;
+        _liveHoldConfirmed = false;
+        _stepLetter(1);
+      });
+    } catch (_) {
+      // Canlı kare işleme hatası akışı kesmeden yoksayılır
+    } finally {
+      _isProcessingLiveFrame = false;
     }
   }
 
@@ -231,6 +489,9 @@ class _RecognitionScreenState extends State<RecognitionScreen>
         _latestPrediction = null;
         _predictionError = null;
       });
+      if (_captureMode == _PracticeCaptureMode.live) {
+        unawaited(_startLiveStream());
+      }
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -434,6 +695,8 @@ class _RecognitionScreenState extends State<RecognitionScreen>
 
   void _selectLetter(String letter) {
     _cancelCountdown(notify: false);
+    _autoAdvanceTimer?.cancel();
+    _autoAdvanceTimer = null;
     final state = AppState.instance;
     if (state.isWordPracticeActive) {
       state.exitWordPractice();
@@ -443,7 +706,11 @@ class _RecognitionScreenState extends State<RecognitionScreen>
       _latestPrediction = null;
       _predictionError = null;
       _wordStepBanner = null;
+      _holdStartedAt = null;
+      _holdProgress = 0.0;
+      _liveHoldConfirmed = false;
     });
+    _onnx.resetSmoothing();
   }
 
   void _showWordCompletedDialog(
@@ -905,6 +1172,22 @@ class _RecognitionScreenState extends State<RecognitionScreen>
                   ),
                 ),
 
+              // Canlı Modda 21 Eklem El İskeleti Çizimi
+              if (isPreviewReady &&
+                  _captureMode == _PracticeCaptureMode.live &&
+                  _liveLandmarks.hasHands)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: CustomPaint(
+                      painter: HandSkeletonPainter(
+                        result: _liveLandmarks,
+                        primaryColor: p.accent,
+                        secondaryColor: p.accentSecondary,
+                      ),
+                    ),
+                  ),
+                ),
+
               SafeArea(
                 bottom: false,
                 child: Column(
@@ -1039,15 +1322,16 @@ class _RecognitionScreenState extends State<RecognitionScreen>
                             return Stack(
                               fit: StackFit.expand,
                               children: [
-                                // Kare dışında %55 koyu odak maskesi (scrim)
-                                CustomPaint(
-                                  painter: _ViewfinderScrimPainter(
-                                    cutoutRect: cutoutRect,
-                                    cornerRadius: 24,
-                                    scrimColor:
-                                        Colors.black.withValues(alpha: 0.55),
+                                // Kare dışında %55 koyu odak maskesi (canlı modda el iskeleti için kapalı)
+                                if (_captureMode == _PracticeCaptureMode.photo)
+                                  CustomPaint(
+                                    painter: _ViewfinderScrimPainter(
+                                      cutoutRect: cutoutRect,
+                                      cornerRadius: 24,
+                                      scrimColor:
+                                          Colors.black.withValues(alpha: 0.55),
+                                    ),
                                   ),
-                                ),
                                 Positioned(
                                   left: left,
                                   top: top,
@@ -1083,6 +1367,8 @@ class _RecognitionScreenState extends State<RecognitionScreen>
                                         isPreviewReady,
                                         isMatched,
                                         isWrong,
+                                        target,
+                                        p.accent,
                                       ),
                                     ),
                                   ),
@@ -1093,11 +1379,17 @@ class _RecognitionScreenState extends State<RecognitionScreen>
                                     right: 20,
                                     top: top + boxSize + 10,
                                     child: Text(
-                                      isMatched
-                                          ? 'Harika! $target harfi doğru'
-                                          : isWrong
-                                              ? 'Yanlış, elinizi kareye yerleştirip tekrar deneyin'
-                                              : 'Elinizi aydınlık karenin içine yerleştirip fotoğraf çekin',
+                                      _captureMode == _PracticeCaptureMode.live
+                                          ? (!_liveLandmarks.hasHands
+                                              ? 'Elinizi kameraya gösterin'
+                                              : isMatched
+                                                  ? 'Harika! $target harfini sabit tutun'
+                                                  : '21 eklem takip ediliyor · Hedef: $target')
+                                          : isMatched
+                                              ? 'Harika! $target harfi doğru'
+                                              : isWrong
+                                                  ? 'Yanlış, elinizi kareye yerleştirip tekrar deneyin'
+                                                  : 'Elinizi aydınlık karenin içine yerleştirip fotoğraf çekin',
                                       textAlign: TextAlign.center,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
@@ -1287,37 +1579,100 @@ class _RecognitionScreenState extends State<RecognitionScreen>
                                       ],
                                     ),
                                   ] else
-                                    Container(
-                                      width: double.infinity,
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 14,
-                                        vertical: 10,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: p.accent.withValues(alpha: 0.18),
-                                        borderRadius: BorderRadius.circular(16),
-                                        border: Border.all(
-                                          color:
-                                              p.accent.withValues(alpha: 0.5),
-                                        ),
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          _LiveHoldRingBadge(color: p.accent),
-                                          const SizedBox(width: 10),
-                                          Expanded(
-                                            child: Text(
-                                              'MediaPipe 21 eklem iskeleti ve sabit tutma halkası entegrasyona hazır. Test için Fotoğraf modunu kullanın.',
-                                              style: TextStyle(
-                                                fontSize: 11.5,
-                                                height: 1.3,
-                                                color: Colors.white
-                                                    .withValues(alpha: 0.9),
-                                              ),
+                                    Builder(
+                                      builder: (_) {
+                                        final isSupported =
+                                            HandLandmarkerService
+                                                .instance.isSupportedPlatform;
+                                        final hasHands =
+                                            _liveLandmarks.hasHands;
+                                        final statusColor = hasHands
+                                            ? const Color(0xFF6EE7B7)
+                                            : p.accent;
+
+                                        return Container(
+                                          width: double.infinity,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 14,
+                                            vertical: 10,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: statusColor
+                                                .withValues(alpha: 0.18),
+                                            borderRadius:
+                                                BorderRadius.circular(16),
+                                            border: Border.all(
+                                              color: statusColor
+                                                  .withValues(alpha: 0.5),
                                             ),
                                           ),
-                                        ],
-                                      ),
+                                          child: Row(
+                                            children: [
+                                              _LiveHoldRingBadge(
+                                                color: statusColor,
+                                                progress: _holdProgress > 0
+                                                    ? _holdProgress
+                                                    : (hasHands ? 1.0 : 0.25),
+                                              ),
+                                              const SizedBox(width: 10),
+                                              Expanded(
+                                                child: Text(
+                                                  !isSupported
+                                                      ? 'Canlı iskelet takibi iPhone (iOS) üzerinde aktiftir. Bu cihazda Fotoğraf modunu kullanın.'
+                                                      : hasHands
+                                                          ? '21 eklem takip ediliyor · Hedefi 1.2 sn sabit tutun'
+                                                          : 'Elinizi kameraya gösterin. El algılanınca iskelet ve tahmin başlar.',
+                                                  style: TextStyle(
+                                                    fontSize: 11.5,
+                                                    height: 1.3,
+                                                    color: Colors.white
+                                                        .withValues(alpha: 0.9),
+                                                  ),
+                                                ),
+                                              ),
+                                              if (isSupported) ...[
+                                                const SizedBox(width: 8),
+                                                Container(
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                    horizontal: 8,
+                                                    vertical: 4,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color: hasHands
+                                                        ? const Color(
+                                                                0xFF10B981)
+                                                            .withValues(
+                                                                alpha: 0.28)
+                                                        : Colors.white
+                                                            .withValues(
+                                                                alpha: 0.12),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            99),
+                                                  ),
+                                                  child: Text(
+                                                    hasHands
+                                                        ? '${_liveLandmarks.handCount} El'
+                                                        : '0 El',
+                                                    style: TextStyle(
+                                                      fontSize: 11,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      color: hasHands
+                                                          ? const Color(
+                                                              0xFF6EE7B7)
+                                                          : Colors.white
+                                                              .withValues(
+                                                                  alpha: 0.8),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ],
+                                          ),
+                                        );
+                                      },
                                     ),
                                 ],
                               ),
@@ -1469,7 +1824,11 @@ class _RecognitionScreenState extends State<RecognitionScreen>
 
     if (prediction == null) {
       return Text(
-        'Değerlendirme için fotoğraf çekin',
+        _captureMode == _PracticeCaptureMode.live
+            ? (_liveLandmarks.hasHands
+                ? 'El algılandı, analiz ediliyor...'
+                : 'Elinizi kameraya gösterin')
+            : 'Değerlendirme için fotoğraf çekin',
         style: TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w500,
@@ -1593,6 +1952,8 @@ class _RecognitionScreenState extends State<RecognitionScreen>
     bool isPreviewReady,
     bool isMatched,
     bool isWrong,
+    String target,
+    Color accent,
   ) {
     if (_isInitializing) {
       return const CircularProgressIndicator(color: Colors.white, strokeWidth: 2);
@@ -1649,6 +2010,16 @@ class _RecognitionScreenState extends State<RecognitionScreen>
         ),
       );
     }
+    if (isPreviewReady &&
+        _captureMode == _PracticeCaptureMode.live &&
+        (_holdProgress > 0 || _liveHoldConfirmed)) {
+      return LiveHoldProgressRing(
+        progress: _liveHoldConfirmed ? 1.0 : _holdProgress,
+        targetLetter: target,
+        accent: accent,
+        confirmed: _liveHoldConfirmed,
+      );
+    }
     if (isPreviewReady && (isMatched || isWrong)) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
@@ -1678,11 +2049,20 @@ class _RecognitionScreenState extends State<RecognitionScreen>
   }) {
     final selected = _captureMode == mode;
     return InkWell(
-      onTap: () {
+      onTap: () async {
         if (_captureMode == mode) return;
         HapticFeedback.selectionClick();
         _cancelCountdown(notify: false);
-        setState(() => _captureMode = mode);
+        setState(() {
+          _captureMode = mode;
+          _latestPrediction = null;
+          _predictionError = null;
+        });
+        if (mode == _PracticeCaptureMode.live) {
+          await _startLiveStream();
+        } else {
+          await _stopLiveStream();
+        }
       },
       borderRadius: BorderRadius.circular(99),
       child: Container(
@@ -2108,11 +2488,15 @@ class _ViewfinderScrimPainter extends CustomPainter {
       oldDelegate.scrimColor != scrimColor;
 }
 
-/// MediaPipe canlı modda sabit tutma (hold-to-confirm) halkası için hazır gösterge
+/// MediaPipe canlı modda sabit tutma (hold-to-confirm) halkası için durum göstergesi
 class _LiveHoldRingBadge extends StatelessWidget {
   final Color color;
+  final double progress;
 
-  const _LiveHoldRingBadge({required this.color});
+  const _LiveHoldRingBadge({
+    required this.color,
+    this.progress = 0.72,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -2123,7 +2507,7 @@ class _LiveHoldRingBadge extends StatelessWidget {
         alignment: Alignment.center,
         children: [
           CircularProgressIndicator(
-            value: 0.72,
+            value: progress.clamp(0.0, 1.0),
             strokeWidth: 2.5,
             backgroundColor: Colors.white.withValues(alpha: 0.18),
             valueColor: AlwaysStoppedAnimation<Color>(color),
