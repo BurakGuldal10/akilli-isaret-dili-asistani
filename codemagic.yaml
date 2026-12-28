@@ -1,0 +1,46 @@
+workflows:
+  ios-unsigned-ipa:
+    name: Build Unsigned iOS IPA (TİD Asistanı)
+    instance_type: mac_mini_m2
+    max_build_duration: 35
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: 'mobil'
+          include: true
+          source: true
+      cancel_previous_builds: true
+    scripts:
+      - name: Enable Swift Package Manager for flutter_onnxruntime
+        script: |
+          flutter config --enable-swift-package-manager
+          flutter --version
+      - name: Install Flutter dependencies
+        script: |
+          cd mobil_uygulama
+          flutter pub get
+      - name: Run static analysis and unit tests
+        script: |
+          cd mobil_uygulama
+          flutter analyze
+          flutter test
+      - name: Build unsigned iOS Runner.app
+        script: |
+          cd mobil_uygulama
+          flutter build ios --release --no-codesign
+      - name: Package unsigned IPA for Sideloadly / AltStore
+        script: |
+          cd mobil_uygulama
+          rm -rf build/ios/ipa_unsigned
+          mkdir -p build/ios/ipa_unsigned/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ios/ipa_unsigned/Payload/Runner.app
+          cd build/ios/ipa_unsigned
+          zip -r -y tid_asistani_unsigned.ipa Payload
+          ls -lh tid_asistani_unsigned.ipa
+    artifacts:
+      - mobil_uygulama/build/ios/ipa_unsigned/tid_asistani_unsigned.ipa
