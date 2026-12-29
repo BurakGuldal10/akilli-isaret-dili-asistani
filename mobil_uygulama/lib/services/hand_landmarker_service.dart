@@ -142,6 +142,84 @@ class HandLandmarksResult {
     }
     return out;
   }
+
+  /// `kaggle_train_landmark_mlp.py` içindeki `hands_to_feature_vector` ile
+  /// birebir uyumlu 85 boyutlu oran-koruyan `[0.0, 1.0]` özellik vektörü.
+  /// Format: `[el1(42), el2(42 veya 0), iki_el_bayragi(1)]`.
+  Float32List toLandmarkMlpFeatureVector({bool mirrorHorizontal = false}) {
+    final vec = Float32List(85);
+    if (hands.isEmpty) return vec;
+
+    final preparedHands = <List<Offset>>[];
+    for (final hand in hands.take(2)) {
+      if (hand.points.length != 21) continue;
+
+      // Geçerli (confidence > 0.05) noktaların ortalamasını eksik eklem yedeği yap
+      double sumX = 0.0;
+      double sumY = 0.0;
+      int validCount = 0;
+      for (final pt in hand.points) {
+        if (pt.confidence > 0.05) {
+          sumX += pt.x;
+          sumY += pt.y;
+          validCount++;
+        }
+      }
+      if (validCount == 0) continue;
+
+      final fallbackX = sumX / validCount;
+      final fallbackY = sumY / validCount;
+
+      final pts = <Offset>[];
+      for (final pt in hand.points) {
+        final rawX = pt.confidence > 0.05 ? pt.x : fallbackX;
+        final rawY = pt.confidence > 0.05 ? pt.y : fallbackY;
+        final x = mirrorHorizontal ? (1.0 - rawX) : rawX;
+        pts.add(Offset(x, rawY));
+      }
+      preparedHands.add(pts);
+    }
+
+    if (preparedHands.isEmpty) return vec;
+
+    // Soldan sağa deterministik sıra (bilek x değerine göre)
+    preparedHands.sort((a, b) => a.first.dx.compareTo(b.first.dx));
+
+    double minX = double.infinity;
+    double maxX = double.negativeInfinity;
+    double minY = double.infinity;
+    double maxY = double.negativeInfinity;
+
+    for (final handPts in preparedHands) {
+      for (final pt in handPts) {
+        if (pt.dx < minX) minX = pt.dx;
+        if (pt.dx > maxX) maxX = pt.dx;
+        if (pt.dy < minY) minY = pt.dy;
+        if (pt.dy > maxY) maxY = pt.dy;
+      }
+    }
+
+    final dx = maxX - minX;
+    final dy = maxY - minY;
+    final scale = math.max(math.max(dx, dy), 1e-6);
+
+    final h1 = preparedHands[0];
+    for (int i = 0; i < 21; i++) {
+      vec[i * 2] = ((h1[i].dx - minX) / scale).clamp(0.0, 1.0);
+      vec[i * 2 + 1] = ((h1[i].dy - minY) / scale).clamp(0.0, 1.0);
+    }
+
+    if (preparedHands.length >= 2) {
+      final h2 = preparedHands[1];
+      for (int i = 0; i < 21; i++) {
+        vec[42 + i * 2] = ((h2[i].dx - minX) / scale).clamp(0.0, 1.0);
+        vec[42 + i * 2 + 1] = ((h2[i].dy - minY) / scale).clamp(0.0, 1.0);
+      }
+      vec[84] = 1.0;
+    }
+
+    return vec;
+  }
 }
 
 /// Native iOS Apple Vision el algılayıcı (MediaPipe 21 eklem uyumlu) köprüsü.

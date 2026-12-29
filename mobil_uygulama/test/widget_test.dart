@@ -326,4 +326,75 @@ void main() {
     expect(primary[centerIdx], closeTo((1.0 - 0.485) / 0.229, 0.02));
     expect(primary[2 * stride + centerIdx], closeTo((0.0 - 0.406) / 0.225, 0.02));
   });
+
+  test('toLandmarkMlpFeatureVector 85 boyutlu oran koruyan vektor ve ayna siralamasi uretir', () {
+    // Dar dikey el: dx = 0.1, dy = 0.4 -> oran korununca max x = 0.25, max y = 1.0
+    final narrowHand = DetectedHand(
+      points: List.generate(
+        21,
+        (i) => HandLandmarkPoint(
+          x: 0.40 + (i / 20.0) * 0.10,
+          y: 0.20 + (i / 20.0) * 0.40,
+          confidence: 0.9,
+        ),
+      ),
+    );
+    final singleResult = HandLandmarksResult(
+      hands: [narrowHand],
+      imageWidth: 720,
+      imageHeight: 1280,
+    );
+
+    final vec1 = singleResult.toLandmarkMlpFeatureVector();
+    expect(vec1.length, 85);
+    expect(vec1[0], closeTo(0.0, 1e-5));
+    expect(vec1[1], closeTo(0.0, 1e-5));
+    expect(vec1[40], closeTo(0.25, 1e-5));
+    expect(vec1[41], closeTo(1.0, 1e-5));
+    for (int i = 42; i < 85; i++) {
+      expect(vec1[i], 0.0);
+    }
+
+    // Eksik/gizli eklem (0, 0, c=0) minX/minY degerini 0'a cekmemeli
+    final occludedPoints = List.generate(
+      21,
+      (i) => i == 10
+          ? const HandLandmarkPoint(x: 0.0, y: 0.0, confidence: 0.0)
+          : HandLandmarkPoint(
+              x: 0.50 + (i / 20.0) * 0.20,
+              y: 0.30 + (i / 20.0) * 0.20,
+              confidence: 0.85,
+            ),
+    );
+    final occludedVec = HandLandmarksResult(
+      hands: [DetectedHand(points: occludedPoints)],
+      imageWidth: 720,
+      imageHeight: 1280,
+    ).toLandmarkMlpFeatureVector();
+    expect(occludedVec[20], greaterThan(0.2));
+    expect(occludedVec[21], greaterThan(0.2));
+
+    // Iki el + mirrorHorizontal: bayrak 1.0 ve eller soldan saga yeniden siralanmali
+    final leftHand = DetectedHand(
+      points: List.generate(
+        21,
+        (i) => HandLandmarkPoint(x: 0.10, y: 0.40 + i * 0.01, confidence: 0.9),
+      ),
+    );
+    final rightHand = DetectedHand(
+      points: List.generate(
+        21,
+        (i) => HandLandmarkPoint(x: 0.80, y: 0.40 + i * 0.01, confidence: 0.9),
+      ),
+    );
+    final mirroredVec = HandLandmarksResult(
+      hands: [leftHand, rightHand],
+      imageWidth: 720,
+      imageHeight: 1280,
+    ).toLandmarkMlpFeatureVector(mirrorHorizontal: true);
+    expect(mirroredVec[84], 1.0);
+    // Aynalamadan sonra eski sag el (0.8 -> 0.2) ilk el (x=0.0), eski sol el (0.1 -> 0.9) ikinci el (x=1.0)
+    expect(mirroredVec[0], closeTo(0.0, 1e-5));
+    expect(mirroredVec[42], closeTo(1.0, 1e-5));
+  });
 }
