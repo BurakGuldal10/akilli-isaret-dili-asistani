@@ -11,6 +11,7 @@ import '../models/word_practice.dart';
 import '../providers/app_state.dart';
 import '../services/hand_landmarker_service.dart';
 import '../services/image_converter.dart';
+import '../services/landmark_inference_service.dart';
 import '../services/onnx_inference_service.dart';
 import '../services/temp_file_cleaner.dart';
 import '../widgets/camera_permission_dialog.dart';
@@ -34,6 +35,8 @@ class _RecognitionScreenState extends State<RecognitionScreen>
   static const double _cropFraction = 0.86;
 
   final OnnxInferenceService _onnx = OnnxInferenceService.instance;
+  final LandmarkInferenceService _landmarkOnnx =
+      LandmarkInferenceService.instance;
 
   CameraController? _controller;
   List<CameraDescription> _cameras = [];
@@ -50,7 +53,10 @@ class _RecognitionScreenState extends State<RecognitionScreen>
   int? _countdownRemaining;
   Timer? _countdownTimer;
   bool _showMiniGuide = true;
-  _PracticeCaptureMode _captureMode = _PracticeCaptureMode.photo;
+  late _PracticeCaptureMode _captureMode =
+      HandLandmarkerService.instance.isSupportedPlatform
+          ? _PracticeCaptureMode.live
+          : _PracticeCaptureMode.photo;
   String? _wordStepBanner;
 
   // Canlı 21-eklem el takibi ve sabit tutma (hold-to-confirm) durumu
@@ -65,7 +71,7 @@ class _RecognitionScreenState extends State<RecognitionScreen>
   bool _liveHoldConfirmed = false;
   Timer? _autoAdvanceTimer;
   static const Duration _landmarkThrottle = Duration(milliseconds: 120);
-  static const Duration _classifyThrottle = Duration(milliseconds: 350);
+  static const Duration _classifyThrottle = Duration(milliseconds: 150);
   static const Duration _holdConfirmDuration = Duration(milliseconds: 1200);
 
   @override
@@ -74,6 +80,7 @@ class _RecognitionScreenState extends State<RecognitionScreen>
     WidgetsBinding.instance.addObserver(this);
     AppState.instance.addListener(_onAppStateChanged);
     _onnx.initialize();
+    _landmarkOnnx.initialize();
     if (widget.isActive) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _initCameraFlow());
     }
@@ -145,6 +152,7 @@ class _RecognitionScreenState extends State<RecognitionScreen>
     _holdProgress = 0.0;
     _liveHoldConfirmed = false;
     _onnx.resetSmoothing();
+    _landmarkOnnx.resetSmoothing();
     if (notify && mounted) {
       setState(() {});
     }
@@ -223,6 +231,7 @@ class _RecognitionScreenState extends State<RecognitionScreen>
         _liveHoldConfirmed = false;
         _latestPrediction = null;
         _onnx.resetSmoothing();
+        _landmarkOnnx.resetSmoothing();
         if (hadData) {
           setState(() {});
         }
@@ -249,46 +258,21 @@ class _RecognitionScreenState extends State<RecognitionScreen>
 
       _lastLiveClassifyAt = now;
 
-      if (!_onnx.isLoaded) {
-        final ok = await _onnx.initialize();
+      if (!_landmarkOnnx.isLoaded) {
+        final ok = await _landmarkOnnx.initialize();
         if (!ok || !mounted) return;
       }
 
-      final controller = _controller;
-      if (controller == null || !controller.value.isInitialized) return;
-
-      final params = <String, dynamic>{
-        'isBgra': true,
-        'bgraBytes': plane.bytes,
-        'bytesPerRow': plane.bytesPerRow,
-        'width': image.width,
-        'height': image.height,
-        'sensorOrientation': controller.description.sensorOrientation,
-        'boxLeft': box.left,
-        'boxTop': box.top,
-        'boxRight': box.right,
-        'boxBottom': box.bottom,
-        'paddingRatio': 0.32,
-        'includeMirroredCandidate': true,
-      };
-
-      final candidates =
-          await compute(convertLiveFrameToHandCropTensorCandidates, params);
-      if (!mounted ||
-          _captureMode != _PracticeCaptureMode.live ||
-          candidates == null ||
-          candidates.isEmpty) {
-        return;
-      }
-
       final state = AppState.instance;
-      final result = await _onnx.predictBest(
-        candidates,
+      final result = await _landmarkOnnx.predictFromLandmarks(
+        landmarks,
         confidenceThreshold: state.confidenceThreshold,
         useSmoothing: true,
       );
 
-      if (!mounted || _captureMode != _PracticeCaptureMode.live || result == null) {
+      if (!mounted ||
+          _captureMode != _PracticeCaptureMode.live ||
+          result == null) {
         return;
       }
 
@@ -351,6 +335,7 @@ class _RecognitionScreenState extends State<RecognitionScreen>
         _liveHoldConfirmed = false;
         _latestPrediction = null;
         _onnx.resetSmoothing();
+        _landmarkOnnx.resetSmoothing();
         setState(() {});
         return;
       }
@@ -375,6 +360,7 @@ class _RecognitionScreenState extends State<RecognitionScreen>
     if (!mounted) return;
     final state = AppState.instance;
     unawaited(_onnx.initialize());
+    unawaited(_landmarkOnnx.initialize());
 
     // Web platformunda permission_handler yerine doğrudan kamera başlatılır
     if (kIsWeb) {
@@ -711,6 +697,7 @@ class _RecognitionScreenState extends State<RecognitionScreen>
       _liveHoldConfirmed = false;
     });
     _onnx.resetSmoothing();
+    _landmarkOnnx.resetSmoothing();
   }
 
   void _showWordCompletedDialog(
@@ -1133,7 +1120,7 @@ class _RecognitionScreenState extends State<RecognitionScreen>
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([AppState.instance, _onnx]),
+      listenable: Listenable.merge([AppState.instance, _onnx, _landmarkOnnx]),
       builder: (context, _) {
         final state = AppState.instance;
         final p = state.palette;
@@ -1620,7 +1607,7 @@ class _RecognitionScreenState extends State<RecognitionScreen>
                                                   !isSupported
                                                       ? 'Canlı iskelet takibi iPhone (iOS) üzerinde aktiftir. Bu cihazda Fotoğraf modunu kullanın.'
                                                       : hasHands
-                                                          ? '21 eklem takip ediliyor · Hedefi 1.2 sn sabit tutun'
+                                                          ? '21 eklem MLP aktif · Hedefi 1.2 sn sabit tutun'
                                                           : 'Elinizi kameraya gösterin. El algılanınca iskelet ve tahmin başlar.',
                                                   style: TextStyle(
                                                     fontSize: 11.5,
@@ -1800,7 +1787,30 @@ class _RecognitionScreenState extends State<RecognitionScreen>
       );
     }
 
-    if (_onnx.errorMessage != null) {
+    final isLiveMode = _captureMode == _PracticeCaptureMode.live;
+    if (isLiveMode && _landmarkOnnx.errorMessage != null) {
+      return Text(
+        'Landmark model yükleme hatası',
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+          color: Colors.redAccent.shade100,
+        ),
+      );
+    }
+
+    if (isLiveMode && !_landmarkOnnx.isLoaded) {
+      return Text(
+        'Landmark modeli yükleniyor...',
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+          color: Colors.white.withValues(alpha: 0.8),
+        ),
+      );
+    }
+
+    if (!isLiveMode && _onnx.errorMessage != null) {
       return Text(
         'Model yükleme hatası',
         style: TextStyle(
@@ -1811,7 +1821,7 @@ class _RecognitionScreenState extends State<RecognitionScreen>
       );
     }
 
-    if (!_onnx.isLoaded) {
+    if (!isLiveMode && !_onnx.isLoaded) {
       return Text(
         'ONNX model yükleniyor...',
         style: TextStyle(
