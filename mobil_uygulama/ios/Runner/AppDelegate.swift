@@ -5,18 +5,23 @@ import UIKit
 import Vision
 
 @main
-@objc class AppDelegate: FlutterAppDelegate {
+@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
-    GeneratedPluginRegistrant.register(with: self)
-    if let registrar = self.registrar(forPlugin: "HandLandmarkerChannel") {
-      HandLandmarkerChannel.register(with: registrar.messenger())
-    }
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
+
+  func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
+    GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "HandLandmarkerChannel") {
+      HandLandmarkerChannel.register(with: registrar.messenger())
+    }
+  }
 }
+
+class SceneDelegate: FlutterSceneDelegate {}
 
 /// Apple Vision tabanlı, MediaPipe 0..20 eklem sırasıyla uyumlu cihaz içi el algılayıcı.
 final class HandLandmarkerChannel {
